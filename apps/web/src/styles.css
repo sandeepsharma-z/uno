@@ -5,6 +5,7 @@
 @import url('/css/style.css');
 
 #root { min-height: 100%; }
+.lobby-nxt2-page { background: #080d25 url('/images/hero-new.webp') center / cover fixed no-repeat; }
 button:disabled { cursor: not-allowed; }
 .offline-banner { position: fixed; z-index: 9999; top: 8px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); padding: 9px 14px; border-radius: 12px; color: #2a2100; background: #ffe27a; text-align: center; font-size: 12px; font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .boot-screen { min-height: 100vh; display: grid; place-content: center; gap: 18px; text-align: center; color: white; background: #111b4d; font-family: "Nunito Sans", sans-serif; }
@@ -24,6 +25,7 @@ button:disabled { cursor: not-allowed; }
 .unomgb-x-pass-button { min-height: 34px; padding: 6px 12px; border: 1px solid rgba(24,185,217,.45); border-radius: 9px; color: white; background: rgba(10,52,101,.88); font-weight: 900; }
 
 @media (max-width: 640px) {
+  .lobby-nxt2-page { background-position: 58% center; }
   .lobby-nxt2-header-actions .settings-label { display: none; }
   .lobby-nxt2-settings-panel .row { --bs-gutter-y: .75rem; }
 }

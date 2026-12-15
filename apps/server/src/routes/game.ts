@@ -4,6 +4,7 @@ import {
   catchUno,
   challengeWildDrawFour,
   chooseOpeningColor,
+  createRound,
   drawCard,
   endTurnAfterDraw,
   GameRuleError,
@@ -48,7 +49,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
     { preHandler: guard },
     async (request) => {
       const context = await findMatchContext(request.params.matchId, request.sessionContext!.session.id);
-      return stateResponse(context.match, context.round, context.playerId, context.playerNames);
+      return stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room);
     },
   );
 
@@ -78,11 +79,12 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
           where: { roomPlayerId_idempotencyKey: { roomPlayerId: actor.id, idempotencyKey: action.idempotencyKey } },
         });
         const match = await tx.match.findUnique({ where: { id: lockedMatch.id } });
+        const room = await tx.room.findUnique({ where: { id: lockedMatch.room_id } });
         const round = await tx.round.findFirst({
           where: { matchId: lockedMatch.id, status: "ACTIVE" },
           orderBy: { roundNumber: "desc" },
         });
-        if (!match || !round) throw new ApiProblem(409, "ROOM_STARTED", "No active round exists.");
+        if (!match || !room || !round) throw new ApiProblem(409, "ROOM_STARTED", "No active round exists.");
         const currentState = parseState(round.snapshotJson);
         const roster = await tx.roomPlayer.findMany({
           where: { roomId: match.roomId },
@@ -91,7 +93,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         const playerNames = Object.fromEntries(roster.map((player) => [player.id, player.displayName]));
 
         if (previous) {
-          return { ...stateResponse(match, round, actor.id, playerNames), duplicate: true };
+          return { ...stateResponse(match, round, actor.id, playerNames, room), duplicate: true };
         }
         if (action.expectedVersion !== currentState.version) {
           throw new ApiProblem(
@@ -174,11 +176,86 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         });
 
         return {
-          ...stateResponse(updatedMatch, updatedRound, actor.id, playerNames),
+          ...stateResponse(updatedMatch, updatedRound, actor.id, playerNames, room),
           lastEventId: event.id.toString(),
           duplicate: false,
         };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    },
+  );
+
+  app.post<{ Params: { matchId: string } }>(
+    "/api/v1/matches/:matchId/restart",
+    { preHandler: guard },
+    async (request, reply) => {
+      const sessionId = request.sessionContext!.session.id;
+      const result = await db.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string; room_id: string }>>`
+          SELECT id, room_id FROM matches WHERE id = ${request.params.matchId} FOR UPDATE
+        `;
+        if (!locked[0]) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Match was not found.");
+
+        const match = await tx.match.findUnique({ where: { id: locked[0].id } });
+        const room = await tx.room.findUnique({ where: { id: locked[0].room_id } });
+        if (!match || !room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Match was not found.");
+        if (match.status !== "FINISHED") {
+          throw new ApiProblem(409, "ROOM_STARTED", "The current match is still active.", true);
+        }
+        const actor = await tx.roomPlayer.findUnique({
+          where: { roomId_sessionId: { roomId: room.id, sessionId } },
+        });
+        if (!actor?.isHost) throw new ApiProblem(403, "NOT_HOST", "Only the host can restart the game.");
+
+        const players = await tx.roomPlayer.findMany({
+          where: { roomId: room.id, status: { in: ["PLAYING", "DISCONNECTED"] }, role: "PLAYER" },
+          orderBy: { seatIndex: "asc" },
+        });
+        if (players.length < 2) throw new ApiProblem(409, "NOT_READY", "At least two players are required.", true);
+
+        const engineState = createRound(
+          players.map((player) => player.id),
+          {
+            startingHandSize: room.startingHandSize,
+            stacking: readBooleanRule(room.rulesJson, "stacking"),
+            sevenZero: readBooleanRule(room.rulesJson, "sevenZero"),
+            jumpIn: readBooleanRule(room.rulesJson, "jumpIn"),
+          },
+        );
+        const nextMatch = await tx.match.create({
+          data: { roomId: room.id, mode: room.gameMode, rulesSnapshotJson: toJson(room.rulesJson) },
+        });
+        const nextRound = await tx.round.create({
+          data: {
+            matchId: nextMatch.id,
+            roundNumber: 1,
+            dealerRoomPlayerId: players[engineState.dealerIndex]!.id,
+            currentRoomPlayerId: players[engineState.currentPlayerIndex]!.id,
+            direction: engineState.direction,
+            activeColor: engineState.activeColor,
+            phase: engineState.phase,
+            stateVersion: BigInt(engineState.version),
+            snapshotJson: toJson(engineState),
+          },
+        });
+        await tx.room.update({ where: { id: room.id }, data: { status: "PLAYING", finishedAt: null } });
+        await tx.roomPlayer.updateMany({
+          where: { roomId: room.id, id: { in: players.map((player) => player.id) } },
+          data: { status: "PLAYING" },
+        });
+        const event = await tx.gameEvent.create({
+          data: {
+            roomId: room.id,
+            matchId: nextMatch.id,
+            roundId: nextRound.id,
+            stateVersion: BigInt(engineState.version),
+            eventType: "MATCH_RESTARTED",
+            publicPayloadJson: { matchId: nextMatch.id, roundId: nextRound.id },
+            actorRoomPlayerId: actor.id,
+          },
+        });
+        return { matchId: nextMatch.id, eventId: event.id.toString() };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+      return reply.code(201).send(result);
     },
   );
 
@@ -262,8 +339,11 @@ async function findMatchContext(matchId: string, sessionId: string) {
     where: { roomId: match.roomId },
     select: { id: true, displayName: true },
   });
+  const room = await db.room.findUnique({ where: { id: match.roomId } });
+  if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
   return {
     match,
+    room,
     round,
     playerId: player.id,
     playerNames: Object.fromEntries(roster.map((item) => [item.id, item.displayName])),
@@ -275,6 +355,7 @@ function stateResponse(
   round: { id: string; roundNumber: number; snapshotJson: Prisma.JsonValue },
   playerId: string,
   playerNames: Record<string, string>,
+  room: { code: string; name: string; hostRoomPlayerId: string | null },
 ) {
   const state = parseState(round.snapshotJson);
   const projection = projectRoundForPlayer(state, playerId);
@@ -285,6 +366,9 @@ function stateResponse(
       status: match.status,
       mode: match.mode,
       stateVersion: match.stateVersion.toString(),
+      roomCode: room.code,
+      roomName: room.name,
+      hostPlayerId: room.hostRoomPlayerId,
     },
     round: {
       id: round.id,
@@ -298,6 +382,10 @@ function stateResponse(
       },
     },
   };
+}
+
+function readBooleanRule(value: Prisma.JsonValue, key: string): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && value[key] === true;
 }
 
 function parseState(value: Prisma.JsonValue): RoundState {

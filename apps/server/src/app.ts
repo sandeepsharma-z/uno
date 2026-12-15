@@ -11,7 +11,7 @@ import { roomRoutes } from "./routes/rooms.js";
 import { sessionRoutes } from "./routes/session.js";
 import { gameRoutes } from "./routes/game.js";
 
-export async function buildApp(config: AppConfig) {
+export async function buildApp(config: AppConfig, options: { apiNotFoundHandler?: boolean } = {}) {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL, redact: ["req.headers.cookie", "req.headers.authorization"] },
     trustProxy: config.TRUST_PROXY,
@@ -45,9 +45,11 @@ export async function buildApp(config: AppConfig) {
   await app.register(roomRoutes, config);
   await app.register(gameRoutes, config);
 
-  app.setNotFoundHandler(async (request, reply) => {
-    return reply.code(404).send(errorBody("ROOM_NOT_FOUND", "Route was not found.", request.id, false));
-  });
+  if (options.apiNotFoundHandler !== false) {
+    app.setNotFoundHandler(async (request, reply) => {
+      return reply.code(404).send(errorBody("ROOM_NOT_FOUND", "Route was not found.", request.id, false));
+    });
+  }
 
   app.setErrorHandler(async (error, request, reply) => {
     if (error instanceof ZodError) {

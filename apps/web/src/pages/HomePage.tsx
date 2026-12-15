@@ -40,7 +40,7 @@ export function HomePage() {
     <div className="hero-bg" aria-hidden="true" /><div className="hero-vignette" aria-hidden="true" />
     <div className="card-art-wrap" aria-hidden="true"><div className="card-art-float"><picture><source media="(max-width: 768px)" srcSet="/images/floating3-mobile.png" /><img src="/images/floating3.png" className="card-art" alt="" /></picture></div></div>
     <div className="container hero-container">
-      <header className="topbar"><button className="brand" type="button" aria-label="UnoBash home"><span className="brand-name">Uno<span> Bash</span></span></button><button className="sound-btn" type="button" onClick={() => void toggleSound()}><span className="sound-icon"><i className={`ph ${soundOn ? "ph-speaker-high" : "ph-speaker-slash"}`} /></span><span>{soundOn ? "Sound On" : "Sound Off"}</span></button></header>
+      <header className="topbar"><a className="brand" href="/" aria-label="UnoBash home"><span className="brand-name">Uno<span> Bash</span></span></a><button className="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music" onClick={() => void toggleSound()}><span className="sound-icon"><i id="soundIcon" className={`ph ${soundOn ? "ph-speaker-high" : "ph-speaker-slash"}`} /></span><span id="soundText">{soundOn ? "Sound On" : "Sound Off"}</span></button></header>
       <section className="hero-content">
         <div className="intro"><div className="eyebrow"><span /> PLAY TOGETHER <span /></div><h1>Same Game.<br /><strong>Bigger Fun.</strong></h1><p>Play UNO online with your friends. Create a room, join in seconds, and let the cards decide.</p></div>
         <div className="lobby-card">

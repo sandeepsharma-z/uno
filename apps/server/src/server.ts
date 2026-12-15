@@ -4,7 +4,7 @@ import { db } from "./db.js";
 import { enableStaticFrontend } from "./static-frontend.js";
 
 const config = loadConfig();
-const app = await buildApp(config);
+const app = await buildApp(config, { apiNotFoundHandler: false });
 await enableStaticFrontend(app);
 
 const shutdown = async (signal: string) => {

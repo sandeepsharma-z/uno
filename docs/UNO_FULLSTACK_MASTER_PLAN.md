@@ -1,6 +1,6 @@
 # UnoBash Full-Stack Master Plan
 
-Status: implementation baseline with locally verified Quick Match release  
+Status: production-deployed Quick Match release
 Prepared: 14 December 2026  
 Target: production-ready online card game with MySQL and Hostinger deployment  
 Current implementation: React/Fastify/Prisma/MySQL application plus preserved static reference
@@ -30,6 +30,9 @@ Started on 14 December 2026.
 - [x] Build the responsive React frontend and connect it to the APIs.
 - [x] Run a two-browser local end-to-end Quick Match verification.
 - [x] Add production setup and Hostinger release documentation.
+- [x] Deploy the frontend/API to Vercel and connect the production Hostinger MySQL database.
+- [x] Verify production create, join, ready, start, private hands and a real game action with two browsers.
+- [x] Add manual UNO declaration/catch behavior and host-controlled real match restart.
 - [ ] Add score-to-target Championship rounds and rematch lifecycle.
 - [ ] Implement and verify every optional house-rule switch and turn timer.
 - [ ] Run real multi-device Hostinger staging and production verification.

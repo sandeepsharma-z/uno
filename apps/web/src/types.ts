@@ -44,7 +44,16 @@ export interface GamePlayer {
 }
 
 export interface GameSnapshot {
-  match: { id: string; roomId: string; status: string; mode: string; stateVersion: string };
+  match: {
+    id: string;
+    roomId: string;
+    roomCode: string;
+    roomName: string;
+    hostPlayerId: string | null;
+    status: string;
+    mode: string;
+    stateVersion: string;
+  };
   round: {
     id: string;
     number: number;
@@ -64,4 +73,10 @@ export interface GameSnapshot {
     };
   };
   lastEventId?: string;
+}
+
+export interface RoomEvent {
+  eventId: string;
+  type: string;
+  payload: Record<string, unknown>;
 }

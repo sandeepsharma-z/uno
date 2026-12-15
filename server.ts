@@ -6,7 +6,7 @@ import { enableStaticFrontend } from "./apps/server/src/static-frontend.js";
 // Vercel recognizes a root server.ts as a Fastify application entrypoint. The
 // same file also works as an ordinary Node server outside Vercel.
 const config = loadConfig();
-const app = await buildApp(config);
+const app = await buildApp(config, { apiNotFoundHandler: false });
 await enableStaticFrontend(app);
 
 const shutdown = async (signal: string) => {

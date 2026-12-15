@@ -1,4 +1,4 @@
-import type { GameSnapshot, RoomSnapshot } from "./types";
+import type { GameSnapshot, RoomEvent, RoomSnapshot } from "./types";
 
 interface ApiFailure { error?: { message?: string; code?: string } }
 
@@ -90,12 +90,20 @@ export async function gameAction(
   });
 }
 
-export async function waitForEvents(roomId: string, after = "0", signal?: AbortSignal): Promise<string> {
+export async function restartMatch(matchId: string): Promise<{ matchId: string }> {
+  return request(`/api/v1/matches/${matchId}/restart`, { method: "POST", body: "{}" });
+}
+
+export async function waitForEvents(
+  roomId: string,
+  after = "0",
+  signal?: AbortSignal,
+): Promise<{ cursor: string; events: RoomEvent[] }> {
   const response = await fetch(`/api/v1/rooms/${roomId}/events?after=${after}&timeout=20`, {
     credentials: "include",
     signal,
   });
   if (!response.ok) throw new Error("Realtime connection interrupted.");
-  const body = await response.json() as { events: Array<{ eventId: string }> };
-  return body.events.at(-1)?.eventId ?? after;
+  const body = await response.json() as { events: RoomEvent[] };
+  return { cursor: body.events.at(-1)?.eventId ?? after, events: body.events };
 }
