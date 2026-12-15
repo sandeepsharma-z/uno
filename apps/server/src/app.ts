@@ -1,8 +1,6 @@
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { ZodError } from "zod";
 import { Prisma } from "./generated/prisma/client.js";
 import type { ApiErrorBody } from "@unobash/contracts";
@@ -47,16 +45,7 @@ export async function buildApp(config: AppConfig) {
   await app.register(roomRoutes, config);
   await app.register(gameRoutes, config);
 
-  const webRoot = resolve(process.cwd(), "apps/web/dist");
-  if (existsSync(webRoot)) {
-    const { default: fastifyStatic } = await import("@fastify/static");
-    await app.register(fastifyStatic, { root: webRoot, wildcard: false });
-  }
-
   app.setNotFoundHandler(async (request, reply) => {
-    if (request.method === "GET" && !request.url.startsWith("/api/") && existsSync(webRoot)) {
-      return reply.sendFile("index.html");
-    }
     return reply.code(404).send(errorBody("ROOM_NOT_FOUND", "Route was not found.", request.id, false));
   });
 

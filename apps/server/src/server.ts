@@ -1,9 +1,11 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { db } from "./db.js";
+import { enableStaticFrontend } from "./static-frontend.js";
 
 const config = loadConfig();
 const app = await buildApp(config);
+await enableStaticFrontend(app);
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "Shutting down UnoBash server");

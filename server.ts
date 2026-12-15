@@ -1,11 +1,13 @@
 import { buildApp } from "./apps/server/src/app.js";
 import { loadConfig } from "./apps/server/src/config.js";
 import { db } from "./apps/server/src/db.js";
+import { enableStaticFrontend } from "./apps/server/src/static-frontend.js";
 
 // Vercel recognizes a root server.ts as a Fastify application entrypoint. The
 // same file also works as an ordinary Node server outside Vercel.
 const config = loadConfig();
 const app = await buildApp(config);
+await enableStaticFrontend(app);
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "Shutting down UnoBash server");
