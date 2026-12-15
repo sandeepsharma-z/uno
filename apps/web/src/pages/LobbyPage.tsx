@@ -7,14 +7,18 @@ export function LobbyPage() {
   const { code = "" } = useParams();
   const navigate = useNavigate();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const refreshInFlightRef = useRef(false);
   const [soundOn, setSoundOn] = useState(false);
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     try { const next = await getRoom(code); setRoom(next); setError(""); if (next.status === "PLAYING" && next.activeMatchId) navigate(`/game/${next.activeMatchId}`, { replace: true }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Lobby could not be loaded."); }
+    finally { refreshInFlightRef.current = false; }
   }, [code, navigate]);
 
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 1500); return () => window.clearInterval(timer); }, [refresh]);
