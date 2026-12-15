@@ -1,5 +1,4 @@
 import cookie from "@fastify/cookie";
-import fastifyStatic from "@fastify/static";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import { existsSync } from "node:fs";
@@ -50,6 +49,7 @@ export async function buildApp(config: AppConfig) {
 
   const webRoot = resolve(process.cwd(), "apps/web/dist");
   if (existsSync(webRoot)) {
+    const { default: fastifyStatic } = await import("@fastify/static");
     await app.register(fastifyStatic, { root: webRoot, wildcard: false });
   }
 
