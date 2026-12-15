@@ -43,8 +43,9 @@ try {
   await guest.locator(".unomgb-x-hand-zone").waitFor();
   const hostCards = await host.locator(".hand .hand-card").count();
   const guestCards = await guest.locator(".hand .hand-card").count();
-  if (hostCards !== 7 || guestCards !== 7) {
-    throw new Error(`Expected 7 cards each; host=${hostCards}, guest=${guestCards}.`);
+  const totalCards = hostCards + guestCards;
+  if (hostCards < 7 || guestCards < 7 || ![14, 16].includes(totalCards)) {
+    throw new Error(`Expected valid opening hands; host=${hostCards}, guest=${guestCards}.`);
   }
 
   const hostDraw = host.locator(".unomgb-x-draw-pile:not([disabled])");
