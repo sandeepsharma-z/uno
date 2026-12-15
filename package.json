@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=22 <25"
+    "node": "24.x"
   },
   "overrides": {
     "effect": "3.22.6"
