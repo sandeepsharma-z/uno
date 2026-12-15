@@ -13,7 +13,10 @@ export type GameRuleErrorCode =
   | "UNO_NOT_AVAILABLE"
   | "UNO_CATCH_NOT_AVAILABLE"
   | "CANNOT_CATCH_SELF"
-  | "NOT_WILD_FOUR_TARGET";
+  | "NOT_WILD_FOUR_TARGET"
+  | "STACK_REQUIRED"
+  | "SWAP_TARGET_REQUIRED"
+  | "INVALID_SWAP_TARGET";
 
 export class GameRuleError extends Error {
   constructor(

@@ -33,8 +33,9 @@ Started on 14 December 2026.
 - [x] Deploy the frontend/API to Vercel and connect the production Hostinger MySQL database.
 - [x] Verify production create, join, ready, start, private hands and a real game action with two browsers.
 - [x] Add manual UNO declaration/catch behavior and host-controlled real match restart.
-- [ ] Add score-to-target Championship rounds and rematch lifecycle.
-- [ ] Implement and verify every optional house-rule switch and turn timer.
+- [x] Add score-to-target Championship rounds and rematch lifecycle.
+- [x] Implement stacking, Seven-Zero, Jump-In and server-authoritative turn timers.
+- [x] Add reconnect presence detection while preserving session-based match recovery.
 - [ ] Run real multi-device Hostinger staging and production verification.
 
 Local MySQL migration, API integration and independent-browser E2E verification

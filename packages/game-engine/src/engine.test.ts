@@ -7,6 +7,7 @@ import {
   createClassicDeck,
   drawCard,
   endTurnAfterDraw,
+  handPoints,
   isCardPlayable,
   playCard,
   projectRoundForPlayer,
@@ -57,6 +58,9 @@ function fixture(overrides: Partial<RoundState> = {}): RoundState {
     pendingWildFour: null,
     unoCatchWindow: null,
     drawnCardId: null,
+    pendingDrawAmount: 0,
+    pendingDrawKind: null,
+    pendingDrawWinnerId: null,
     winnerId: null,
     version: 1,
     rules: { startingHandSize: 7, stacking: false, sevenZero: false, jumpIn: false },
@@ -163,6 +167,39 @@ describe("turn actions", () => {
     const next = playCard(state, { playerId: "p1", cardId: "red-reverse" });
     expect(next.currentPlayerIndex).toBe(0);
   });
+
+  it("stacks draw twos and applies the accumulated penalty", () => {
+    const state = fixture({ rules: { startingHandSize: 7, stacking: true, sevenZero: false, jumpIn: false } });
+    state.players[0]!.hand = [card("red-d2", "RED", "DRAW_TWO"), card("spare-a", "BLUE", "NUMBER", 1)];
+    state.players[1]!.hand = [card("blue-d2", "BLUE", "DRAW_TWO"), card("spare-b", "GREEN", "NUMBER", 1)];
+    const first = playCard(state, { playerId: "p1", cardId: "red-d2" });
+    const second = playCard(first, { playerId: "p2", cardId: "blue-d2" });
+    const resolved = drawCard(second, "p3");
+    expect(resolved.players[2]!.hand).toHaveLength(6);
+    expect(resolved.pendingDrawAmount).toBe(0);
+  });
+
+  it("supports an identical out-of-turn jump-in", () => {
+    const state = fixture({ rules: { startingHandSize: 7, stacking: false, sevenZero: false, jumpIn: true } });
+    state.discardPile = [card("top", "BLUE", "NUMBER", 3)];
+    state.activeColor = "BLUE";
+    const next = playCard(state, { playerId: "p2", cardId: "blue-3" });
+    expect(next.discardPile.at(-1)?.id).toBe("blue-3");
+    expect(next.currentPlayerIndex).toBe(2);
+  });
+
+  it("swaps hands on seven and rotates hands on zero", () => {
+    const seven = fixture({ rules: { startingHandSize: 7, stacking: false, sevenZero: true, jumpIn: false } });
+    seven.players[0]!.hand = [card("red-7", "RED", "NUMBER", 7), card("own", "RED", "NUMBER", 1)];
+    const swapped = playCard(seven, { playerId: "p1", cardId: "red-7", targetPlayerId: "p2" });
+    expect(swapped.players[0]!.hand.map((item) => item.id)).toEqual(["blue-3", "green-8"]);
+    expect(swapped.players[1]!.hand.map((item) => item.id)).toEqual(["own"]);
+
+    const zero = fixture({ rules: { startingHandSize: 7, stacking: false, sevenZero: true, jumpIn: false } });
+    zero.players[0]!.hand = [card("red-0", "RED", "NUMBER", 0), card("p1-card", "RED", "NUMBER", 1)];
+    const rotated = playCard(zero, { playerId: "p1", cardId: "red-0" });
+    expect(rotated.players[1]!.hand.map((item) => item.id)).toEqual(["p1-card"]);
+  });
 });
 
 describe("Wild Draw Four", () => {
@@ -214,5 +251,17 @@ describe("private projections", () => {
     expect(projected.players[0]!.hand).toHaveLength(2);
     expect(projected.players[1]!.hand).toBeUndefined();
     expect(projected.players[1]!.cardCount).toBe(2);
+  });
+});
+
+describe("championship scoring", () => {
+  it("uses official number, action and wild card values", () => {
+    const state = fixture();
+    state.players[0]!.hand = [
+      card("number", "RED", "NUMBER", 8),
+      card("skip", "BLUE", "SKIP"),
+      card("wild-score", null, "WILD"),
+    ];
+    expect(handPoints(state, "p1")).toBe(78);
   });
 });

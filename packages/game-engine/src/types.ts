@@ -60,6 +60,9 @@ export interface RoundState {
   pendingWildFour: PendingWildFour | null;
   unoCatchWindow: UnoCatchWindow | null;
   drawnCardId: string | null;
+  pendingDrawAmount: number;
+  pendingDrawKind: "DRAW_TWO" | null;
+  pendingDrawWinnerId: string | null;
   winnerId: string | null;
   version: number;
   rules: EngineRules;
@@ -70,6 +73,7 @@ export interface PlayCardInput {
   cardId: string;
   chosenColor?: CardColor;
   callUno?: boolean;
+  targetPlayerId?: string;
 }
 
 export type RandomIndex = (maxExclusive: number) => number;
@@ -93,6 +97,9 @@ export interface RoundProjection {
   pendingWildFour: Omit<PendingWildFour, "wasLegal"> | null;
   unoCatchTargetPlayerId: string | null;
   drawnCardId: string | null;
+  pendingDrawAmount: number;
+  pendingDrawKind: "DRAW_TWO" | null;
   winnerId: string | null;
   version: number;
+  rules: EngineRules;
 }

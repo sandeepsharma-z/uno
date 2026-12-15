@@ -27,6 +27,10 @@ function topCard(state: RoundState): CardInstance {
   return card;
 }
 
+function exactCardMatch(left: CardInstance, right: CardInstance): boolean {
+  return left.color === right.color && left.kind === right.kind && left.value === right.value;
+}
+
 function playerIndexById(state: RoundState, playerId: string): number {
   const index = state.players.findIndex((player) => player.id === playerId);
   if (index === -1) throw new GameRuleError("OUT_OF_TURN", "Player is not active in this round.");
@@ -146,6 +150,9 @@ export function createRound(
     pendingWildFour: null,
     unoCatchWindow: null,
     drawnCardId: null,
+    pendingDrawAmount: 0,
+    pendingDrawKind: null,
+    pendingDrawWinnerId: null,
     winnerId: null,
     version: 1,
     rules,
@@ -184,13 +191,25 @@ export function chooseOpeningColor(state: RoundState, playerId: string, color: C
 
 export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   const next = cloneState(state);
-  const playerIndex = assertCanAct(next, input.playerId);
+  if (next.phase === "FINISHED") throw new GameRuleError("ROUND_FINISHED", "The round is finished.");
+  if (next.phase !== "AWAITING_PLAY") throw new GameRuleError("INVALID_PHASE", "The round is waiting for another decision.");
+  const playerIndex = playerIndexById(next, input.playerId);
+  const isJumpIn = playerIndex !== next.currentPlayerIndex;
+  if (isJumpIn && (!next.rules.jumpIn || next.pendingDrawAmount > 0)) {
+    throw new GameRuleError("OUT_OF_TURN", "It is not this player's turn.");
+  }
   closeExpiredUnoWindow(next);
   const player = next.players[playerIndex]!;
   const handIndex = player.hand.findIndex((card) => card.id === input.cardId);
   if (handIndex === -1) throw new GameRuleError("CARD_NOT_OWNED", "The card is not in this player's hand.");
 
   const card = player.hand[handIndex]!;
+  if (isJumpIn && !exactCardMatch(card, topCard(next))) {
+    throw new GameRuleError("OUT_OF_TURN", "Jump-In requires an identical card.");
+  }
+  if (next.pendingDrawAmount > 0 && card.kind !== next.pendingDrawKind) {
+    throw new GameRuleError("STACK_REQUIRED", "Stack the same draw card or take the accumulated penalty.");
+  }
   if (next.drawnCardId && card.id !== next.drawnCardId) {
     throw new GameRuleError("MUST_PLAY_DRAWN_CARD", "Only the card drawn this turn may be played.");
   }
@@ -220,6 +239,17 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
     next.activeColor = card.color;
   }
 
+  if (next.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) {
+    if (!input.targetPlayerId) throw new GameRuleError("SWAP_TARGET_REQUIRED", "Choose a player for the seven-card swap.");
+    const targetIndex = playerIndexById(next, input.targetPlayerId);
+    if (targetIndex === playerIndex) throw new GameRuleError("INVALID_SWAP_TARGET", "Choose another player.");
+    [player.hand, next.players[targetIndex]!.hand] = [next.players[targetIndex]!.hand, player.hand];
+  }
+  if (next.rules.sevenZero && card.kind === "NUMBER" && card.value === 0) {
+    const hands = next.players.map((item) => item.hand);
+    next.players.forEach((item, index) => { item.hand = hands[moveIndex(next, index, -1)]!; });
+  }
+
   const pendingWinnerId = player.hand.length === 0 ? player.id : null;
 
   switch (card.kind) {
@@ -234,8 +264,15 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
       break;
     case "DRAW_TWO": {
       const targetIndex = moveIndex(next, playerIndex);
-      drawMany(next, targetIndex, 2);
-      next.currentPlayerIndex = moveIndex(next, targetIndex);
+      if (next.rules.stacking) {
+        next.pendingDrawAmount = (next.pendingDrawAmount ?? 0) + 2;
+        next.pendingDrawKind = "DRAW_TWO";
+        next.pendingDrawWinnerId = pendingWinnerId;
+        next.currentPlayerIndex = targetIndex;
+      } else {
+        drawMany(next, targetIndex, 2);
+        next.currentPlayerIndex = moveIndex(next, targetIndex);
+      }
       break;
     }
     case "WILD_DRAW_FOUR": {
@@ -256,7 +293,7 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   }
 
   next.version += 1;
-  if (card.kind !== "WILD_DRAW_FOUR" && pendingWinnerId) finishIfWinner(next, pendingWinnerId);
+  if (card.kind !== "WILD_DRAW_FOUR" && !(card.kind === "DRAW_TWO" && next.rules.stacking) && pendingWinnerId) finishIfWinner(next, pendingWinnerId);
   return next;
 }
 
@@ -265,6 +302,18 @@ export function drawCard(state: RoundState, playerId: string): RoundState {
   const playerIndex = assertCanAct(next, playerId);
   closeExpiredUnoWindow(next);
   if (next.drawnCardId) throw new GameRuleError("ALREADY_DREW", "A card was already drawn this turn.");
+
+  if ((next.pendingDrawAmount ?? 0) > 0) {
+    drawMany(next, playerIndex, next.pendingDrawAmount);
+    const pendingWinnerId = next.pendingDrawWinnerId;
+    next.pendingDrawAmount = 0;
+    next.pendingDrawKind = null;
+    next.pendingDrawWinnerId = null;
+    next.currentPlayerIndex = moveIndex(next, playerIndex);
+    next.version += 1;
+    if (pendingWinnerId) finishIfWinner(next, pendingWinnerId);
+    return next;
+  }
 
   const card = drawOne(next);
   const player = next.players[playerIndex]!;
@@ -387,7 +436,20 @@ export function projectRoundForPlayer(state: RoundState, viewerId: string): Roun
     pendingWildFour: pending,
     unoCatchTargetPlayerId: state.unoCatchWindow?.targetPlayerId ?? null,
     drawnCardId: state.drawnCardId,
+    pendingDrawAmount: state.pendingDrawAmount ?? 0,
+    pendingDrawKind: state.pendingDrawKind ?? null,
     winnerId: state.winnerId,
     version: state.version,
+    rules: state.rules,
   };
+}
+
+export function cardPoints(card: CardInstance): number {
+  if (card.kind === "NUMBER") return card.value ?? 0;
+  if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") return 50;
+  return 20;
+}
+
+export function handPoints(state: RoundState, playerId: string): number {
+  return state.players.find((player) => player.id === playerId)?.hand.reduce((sum, card) => sum + cardPoints(card), 0) ?? 0;
 }

@@ -68,8 +68,11 @@ export interface GameSnapshot {
       pendingWildFour: { playedByPlayerId: string; targetPlayerId: string; chosenColor: CardColor } | null;
       unoCatchTargetPlayerId: string | null;
       drawnCardId: string | null;
+      pendingDrawAmount: number;
+      pendingDrawKind: "DRAW_TWO" | null;
       winnerId: string | null;
       version: number;
+      rules: { startingHandSize: number; stacking: boolean; sevenZero: boolean; jumpIn: boolean };
     };
   };
   lastEventId?: string;

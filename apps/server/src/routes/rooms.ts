@@ -283,6 +283,10 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
             phase: engineState.phase,
             stateVersion: BigInt(engineState.version),
             snapshotJson: toJson(engineState),
+            turnStartedAt: new Date(),
+            turnDeadlineAt: room.turnTimeoutSeconds
+              ? new Date(Date.now() + room.turnTimeoutSeconds * 1000)
+              : null,
           },
         });
         await tx.room.update({ where: { id: room.id }, data: { status: "PLAYING", startedAt: new Date() } });

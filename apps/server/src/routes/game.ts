@@ -8,6 +8,7 @@ import {
   drawCard,
   endTurnAfterDraw,
   GameRuleError,
+  handPoints,
   playCard,
   projectRoundForPlayer,
   type CardColor,
@@ -37,6 +38,7 @@ const playPayloadSchema = z.object({
   cardId: z.string().min(1).max(80),
   chosenColor: z.enum(["RED", "YELLOW", "GREEN", "BLUE"]).optional(),
   callUno: z.boolean().optional(),
+  targetPlayerId: z.string().uuid().optional(),
 });
 
 const colorPayloadSchema = z.object({ color: z.enum(["RED", "YELLOW", "GREEN", "BLUE"]) });
@@ -48,8 +50,9 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
     "/api/v1/matches/:matchId/state",
     { preHandler: guard },
     async (request) => {
-      const context = await findMatchContext(request.params.matchId, request.sessionContext!.session.id);
-      return stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room);
+      await resolveExpiredTurn({ matchId: request.params.matchId });
+      const context = await findMatchContext(request.params.matchId, request.sessionContext!.session.id, config.RECONNECT_GRACE_SECONDS);
+      return stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence);
     },
   );
 
@@ -88,7 +91,8 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         const currentState = parseState(round.snapshotJson);
         const roster = await tx.roomPlayer.findMany({
           where: { roomId: match.roomId },
-          select: { id: true, displayName: true },
+          orderBy: { seatIndex: "asc" },
+          select: { id: true, displayName: true, score: true },
         });
         const playerNames = Object.fromEntries(roster.map((player) => [player.id, player.displayName]));
 
@@ -118,8 +122,32 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
           throw error;
         }
 
+        let finishMatch = Boolean(nextState.winnerId);
+        let championshipComplete = false;
+        if (nextState.winnerId && match.mode === "CHAMPIONSHIP") {
+          const pointsAwarded = nextState.players
+            .filter((player) => player.id !== nextState.winnerId)
+            .reduce((total, player) => total + handPoints(nextState, player.id), 0);
+          const winner = await tx.roomPlayer.update({
+            where: { id: nextState.winnerId },
+            data: { score: { increment: pointsAwarded } },
+          });
+          await tx.roundScore.createMany({
+            data: nextState.players.map((player) => ({
+              roundId: round.id,
+              roomPlayerId: player.id,
+              cardsRemaining: player.hand.length,
+              handPoints: handPoints(nextState, player.id),
+              roundPointsAwarded: player.id === nextState.winnerId ? pointsAwarded : 0,
+              totalScoreAfter: player.id === nextState.winnerId ? winner.score : roster.find((item) => item.id === player.id)?.score ?? 0,
+            })),
+          });
+          championshipComplete = winner.score >= (room.scoreTarget ?? 500);
+          finishMatch = championshipComplete;
+        }
+
         const currentPlayerId = nextState.players[nextState.currentPlayerIndex]!.id;
-        const updatedRound = await tx.round.update({
+        const finishedRound = await tx.round.update({
           where: { id: round.id },
           data: {
             currentRoomPlayerId: currentPlayerId,
@@ -128,25 +156,72 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
             phase: nextState.phase,
             stateVersion: BigInt(nextState.version),
             snapshotJson: toJson(nextState),
+            ...(nextState.winnerId ? {} : { turnStartedAt: new Date() }),
+            turnDeadlineAt: nextState.winnerId ? null : deadlineFrom(room.turnTimeoutSeconds),
             ...(nextState.winnerId
               ? { status: "FINISHED", winnerRoomPlayerId: nextState.winnerId, finishedAt: new Date() }
               : {}),
           },
         });
-        const updatedMatch = await tx.match.update({
+        let updatedMatch = await tx.match.update({
           where: { id: match.id },
           data: {
             stateVersion: BigInt(nextState.version),
-            ...(nextState.winnerId
+            ...(finishMatch && nextState.winnerId
               ? { status: "FINISHED", winnerRoomPlayerId: nextState.winnerId, finishedAt: new Date() }
               : {}),
           },
         });
-        if (nextState.winnerId) {
+        if (finishMatch) {
           await tx.room.update({
             where: { id: match.roomId },
             data: { status: "FINISHED", finishedAt: new Date() },
           });
+        }
+        let responseRound = finishedRound;
+        let roundStartedEventId: string | undefined;
+        if (nextState.winnerId && match.mode === "CHAMPIONSHIP" && !championshipComplete) {
+          const nextRoundNumber = round.roundNumber + 1;
+          const nextEngineState = createRound(
+            roster.map((player) => player.id),
+            {
+              startingHandSize: room.startingHandSize,
+              stacking: readBooleanRule(room.rulesJson, "stacking"),
+              sevenZero: readBooleanRule(room.rulesJson, "sevenZero"),
+              jumpIn: readBooleanRule(room.rulesJson, "jumpIn"),
+              dealerIndex: (currentState.dealerIndex + 1) % roster.length,
+            },
+          );
+          responseRound = await tx.round.create({
+            data: {
+              matchId: match.id,
+              roundNumber: nextRoundNumber,
+              dealerRoomPlayerId: roster[nextEngineState.dealerIndex]!.id,
+              currentRoomPlayerId: roster[nextEngineState.currentPlayerIndex]!.id,
+              direction: nextEngineState.direction,
+              activeColor: nextEngineState.activeColor,
+              phase: nextEngineState.phase,
+              stateVersion: BigInt(nextEngineState.version),
+              snapshotJson: toJson(nextEngineState),
+              turnStartedAt: new Date(),
+              turnDeadlineAt: deadlineFrom(room.turnTimeoutSeconds),
+            },
+          });
+          updatedMatch = await tx.match.update({
+            where: { id: match.id },
+            data: { currentRoundNumber: nextRoundNumber, stateVersion: BigInt(nextEngineState.version) },
+          });
+          const startedEvent = await tx.gameEvent.create({
+            data: {
+              roomId: match.roomId,
+              matchId: match.id,
+              roundId: responseRound.id,
+              stateVersion: BigInt(nextEngineState.version),
+              eventType: "ROUND_STARTED",
+              publicPayloadJson: { roundNumber: nextRoundNumber },
+            },
+          });
+          roundStartedEventId = startedEvent.id.toString();
         }
 
         await tx.turnAction.create({
@@ -176,8 +251,8 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         });
 
         return {
-          ...stateResponse(updatedMatch, updatedRound, actor.id, playerNames, room),
-          lastEventId: event.id.toString(),
+          ...stateResponse(updatedMatch, responseRound, actor.id, playerNames, room),
+          lastEventId: roundStartedEventId ?? event.id.toString(),
           duplicate: false,
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
@@ -235,6 +310,8 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
             phase: engineState.phase,
             stateVersion: BigInt(engineState.version),
             snapshotJson: toJson(engineState),
+            turnStartedAt: new Date(),
+            turnDeadlineAt: deadlineFrom(room.turnTimeoutSeconds),
           },
         });
         await tx.room.update({ where: { id: room.id }, data: { status: "PLAYING", finishedAt: null } });
@@ -270,6 +347,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
             sessionId: request.sessionContext!.session.id,
           },
         },
+        select: { id: true, room: { select: { turnTimeoutSeconds: true } } },
       });
       if (!membership) throw new ApiProblem(404, "ROOM_NOT_FOUND", "You are not a member of this room.");
 
@@ -280,6 +358,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
 
       while (events.length === 0 && Date.now() < deadline && !request.raw.aborted) {
         await delay(Math.min(800, Math.max(deadline - Date.now(), 0)));
+        if (membership.room.turnTimeoutSeconds) await resolveExpiredTurn({ roomId: request.params.roomId });
         events = await fetchEvents(request.params.roomId, after);
       }
 
@@ -311,6 +390,7 @@ function applyAction(
         cardId: parsed.cardId,
         ...(parsed.chosenColor === undefined ? {} : { chosenColor: parsed.chosenColor }),
         ...(parsed.callUno === undefined ? {} : { callUno: parsed.callUno }),
+        ...(parsed.targetPlayerId === undefined ? {} : { targetPlayerId: parsed.targetPlayerId }),
       });
     }
     case "draw-card": return drawCard(state, playerId);
@@ -326,7 +406,7 @@ function applyAction(
   }
 }
 
-async function findMatchContext(matchId: string, sessionId: string) {
+async function findMatchContext(matchId: string, sessionId: string, reconnectGraceSeconds: number) {
   const match = await db.match.findUnique({ where: { id: matchId } });
   if (!match) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Match was not found.");
   const player = await db.roomPlayer.findUnique({
@@ -337,7 +417,7 @@ async function findMatchContext(matchId: string, sessionId: string) {
   if (!round) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Round was not found.");
   const roster = await db.roomPlayer.findMany({
     where: { roomId: match.roomId },
-    select: { id: true, displayName: true },
+    select: { id: true, displayName: true, session: { select: { lastSeenAt: true } } },
   });
   const room = await db.room.findUnique({ where: { id: match.roomId } });
   if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
@@ -347,6 +427,10 @@ async function findMatchContext(matchId: string, sessionId: string) {
     round,
     playerId: player.id,
     playerNames: Object.fromEntries(roster.map((item) => [item.id, item.displayName])),
+    playerPresence: Object.fromEntries(roster.map((item) => [
+      item.id,
+      item.id === player.id || Date.now() - item.session.lastSeenAt.getTime() <= reconnectGraceSeconds * 1000,
+    ])),
   };
 }
 
@@ -356,6 +440,7 @@ function stateResponse(
   playerId: string,
   playerNames: Record<string, string>,
   room: { code: string; name: string; hostRoomPlayerId: string | null },
+  playerPresence: Record<string, boolean> = {},
 ) {
   const state = parseState(round.snapshotJson);
   const projection = projectRoundForPlayer(state, playerId);
@@ -378,6 +463,7 @@ function stateResponse(
         players: projection.players.map((player) => ({
           ...player,
           displayName: playerNames[player.id] ?? "Player",
+          connected: playerPresence[player.id] ?? player.connected,
         })),
       },
     },
@@ -435,4 +521,72 @@ async function fetchEvents(roomId: string, after: bigint) {
 
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function deadlineFrom(seconds: number | null): Date | null {
+  return seconds ? new Date(Date.now() + seconds * 1000) : null;
+}
+
+async function resolveExpiredTurn(scope: { matchId?: string; roomId?: string }): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const match = scope.matchId
+      ? await tx.match.findUnique({ where: { id: scope.matchId } })
+      : await tx.match.findFirst({ where: { roomId: scope.roomId!, status: "ACTIVE" }, orderBy: { startedAt: "desc" } });
+    if (!match || match.status !== "ACTIVE") return;
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM rounds WHERE match_id = ${match.id} AND status = 'ACTIVE' ORDER BY round_number DESC LIMIT 1 FOR UPDATE
+    `;
+    if (!locked[0]) return;
+    const round = await tx.round.findUnique({ where: { id: locked[0].id } });
+    const room = await tx.room.findUnique({ where: { id: match.roomId } });
+    if (!round || !room || !round.turnDeadlineAt || round.turnDeadlineAt > new Date()) return;
+
+    const state = parseState(round.snapshotJson);
+    const currentPlayerId = state.players[state.currentPlayerIndex]!.id;
+    let next: RoundState;
+    if (state.phase === "AWAITING_WILD_FOUR_RESPONSE") {
+      next = acceptWildDrawFour(state, currentPlayerId);
+    } else if (state.phase === "AWAITING_OPENING_COLOR") {
+      const preferred = state.players[state.currentPlayerIndex]!.hand.find((card) => card.color)?.color ?? "RED";
+      next = chooseOpeningColor(state, currentPlayerId, preferred);
+    } else if (state.phase === "AWAITING_PLAY") {
+      next = drawCard(state, currentPlayerId);
+      if (next.drawnCardId) next = endTurnAfterDraw(next, currentPlayerId);
+    } else return;
+
+    await tx.round.update({
+      where: { id: round.id },
+      data: {
+        currentRoomPlayerId: next.players[next.currentPlayerIndex]!.id,
+        direction: next.direction,
+        activeColor: next.activeColor,
+        phase: next.phase,
+        stateVersion: BigInt(next.version),
+        snapshotJson: toJson(next),
+        turnStartedAt: new Date(),
+        turnDeadlineAt: deadlineFrom(room.turnTimeoutSeconds),
+        ...(next.winnerId ? { status: "FINISHED", winnerRoomPlayerId: next.winnerId, finishedAt: new Date() } : {}),
+      },
+    });
+    await tx.match.update({
+      where: { id: match.id },
+      data: {
+        stateVersion: BigInt(next.version),
+        ...(next.winnerId ? { status: "FINISHED", winnerRoomPlayerId: next.winnerId, finishedAt: new Date() } : {}),
+      },
+    });
+    if (next.winnerId) {
+      await tx.room.update({ where: { id: room.id }, data: { status: "FINISHED", finishedAt: new Date() } });
+    }
+    await tx.gameEvent.create({
+      data: {
+        roomId: room.id,
+        matchId: match.id,
+        roundId: round.id,
+        stateVersion: BigInt(next.version),
+        eventType: "TURN_TIMED_OUT",
+        publicPayloadJson: { playerId: currentPlayerId, currentPlayerId: next.players[next.currentPlayerIndex]!.id },
+      },
+    });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
