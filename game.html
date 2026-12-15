@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111c54" />
+    <title>UnoBash — Same Game. Bigger Fun.</title>
+
+    <link rel="stylesheet" href="assets/css/google-fonts.css" />
+    <link rel="stylesheet" href="assets/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="assets/css/phosphor-regular.css" />
+    <link rel="stylesheet" href="assets/css/phosphor-fill.css" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+
+<body>
+    <main class="unomgb-x-game-shell">
+        <div class="unobsh-m-gboard-bg"></div>
+        <div class="unobsh-m-gboard-bg-overlay"></div>
+        <div class="unobsh-m-gboard-glow unobsh-m-gboard-glow-one"></div>
+        <div class="unobsh-m-gboard-glow unobsh-m-gboard-glow-two"></div>
+        <div class="container-fluid unobsh-m-gboard-page">
+            <header class="unomgb-x-game-header">
+                <div class="unomgb-x-game-title-block">
+                    <a href="index.html" id="leaveRoomButton" class="unomgb-x-leave-room-button" type="button">
+                        Leave
+                    </a>
+                    <p class="unomgb-x-eyebrow" id="gameRoomCode">Room ----</p>
+                    <h1 id="gameTitle">UnoBash</h1>
+                </div>
+                <div class="unomgb-x-turn-summary" aria-live="polite">
+                    <span id="headerTurnLabel">Turn</span>
+                    <strong id="headerTurnPlayer">Waiting</strong>
+                </div>
+                <div class="unomgb-x-header-actions">
+                    <button id="enableSoundButton" class="unomgb-x-icon-button unomgb-x-sound-enable-button"
+                        type="button">
+                        Sound
+                    </button>
+                    <button id="unoButton" class="unomgb-x-uno-head-button" type="button">
+                        UNO
+                    </button>
+                    <button id="catchUnoButton" class="unomgb-x-danger-button" type="button" hidden>
+                        Catch UNO
+                    </button>
+                </div>
+            </header>
+
+            <section id="opponents" class="unomgb-x-opponents">
+                <article class="opponent active">
+
+                    <div class="opponent-avatar">
+                        <i class="ph ph-user-circle opponent-player-icon"></i>
+                    </div>
+
+                    <div class="opponent-meta">
+                        <strong>Rahul</strong>
+                        <small>
+                            <span class="opponent-online-dot"></span>
+                            Your Turn
+                        </small>
+                    </div>
+
+                    <div class="opponent-count">
+                        <span>7</span>
+                        <small>CARDS</small>
+                    </div>
+
+                    <button type="button" class="opponent-remove-button" title="Remove player">
+                        <i class="ph ph-x"></i>
+                    </button>
+
+                </article>
+
+                <article class="opponent">
+
+                    <div class="opponent-avatar">
+                        <i class="ph ph-user-circle opponent-player-icon"></i>
+                    </div>
+
+                    <div class="opponent-meta">
+                        <strong>Aman</strong>
+                        <small>
+                            <span class="opponent-online-dot"></span>
+                            Online
+                        </small>
+                    </div>
+
+                    <div class="opponent-count">
+                        <span>5</span>
+                        <small>CARDS</small>
+                    </div>
+
+                    <button type="button" class="opponent-remove-button" title="Remove player">
+                        <i class="ph ph-x"></i>
+                    </button>
+
+                </article>
+
+                <article class="opponent">
+
+                    <div class="opponent-avatar">
+                        <i class="ph ph-user-circle opponent-player-icon"></i>
+                    </div>
+
+                    <div class="opponent-meta">
+                        <strong>Priya</strong>
+                        <small>
+                            <span class="opponent-online-dot"></span>
+                            Online
+                        </small>
+                    </div>
+
+                    <div class="opponent-count">
+                        <span>9</span>
+                        <small>CARDS</small>
+                    </div>
+
+                    <button type="button" class="opponent-remove-button" title="Remove player">
+                        <i class="ph ph-x"></i>
+                    </button>
+
+                </article>
+
+            </section>
+            <section class="unomgb-x-board">
+                <div class="unomgb-x-pile-wrap">
+                    <button id="drawButton" class="unomgb-x-draw-pile" type="button">
+                    </button>
+                    <span class="unomgb-x-pile-label">DRAW CARDS</span>
+                </div>
+                <div class="unomgb-x-center-stack direction-clockwise">
+                    <div class="unomgb-x-turn-direction-orbit" aria-hidden="true">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <div id="discardCard" class="card display-card neutral">?</div>
+                    <div class="unomgb-x-state-pills hidden">
+                        <span id="activeColorPill">Color</span>
+                        <span id="turnPill">Turn</span>
+                        <span id="directionPill">Clockwise</span>
+                        <span id="penaltyPill" hidden>Penalty</span>
+                    </div>
+                </div>
+                <aside class="unomgb-x-log-panel">
+                    <h2>Logs</h2>
+                    <ul id="gameLog"></ul>
+                </aside>
+            </section>
+
+            <section class="unomgb-x-hand-zone">
+                <div class="unomgb-x-panel-heading">
+                    <h2>You <span id="currentUserName"></span></h2>
+                    <div class="unomgb-x-hand-heading-actions">
+                        <span id="handCount">0 cards</span>
+                        <button id="handViewToggle" class="unomgb-x-icon-button unomgb-x-hand-view-toggle" type="button"
+                            aria-pressed="false">
+                            Grid
+                        </button>
+                    </div>
+                </div>
+                <p id="handStatus" class="unomgb-x-hand-status" hidden></p>
+                <div id="playerHand" class="hand"></div>
+            </section>
+        </div>
+
+    </main>
+
+    <div id="colorModal" class="unomgb-x-modal-backdrop" hidden>
+        <div class="modal">
+            <h2>Choose a color</h2>
+            <div class="color-options">
+                <button data-color="Red" class="color-choice red" type="button">
+                </button>
+                <button data-color="Yellow" class="color-choice yellow" type="button">
+                </button>
+                <button data-color="Green" class="color-choice green" type="button">
+                </button>
+                <button data-color="Blue" class="color-choice blue" type="button">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="winnerModal" class="unomgb-x-modal-backdrop" hidden>
+        <div class="modal">
+            <h2 id="winnerTitle">Winner</h2>
+            <div id="rankingList" class="ranking-list"></div>
+            <button id="restartButton" class="primary-button" type="button" hidden>
+                Restart game
+            </button>
+            <a class="secondary-button modal-home-button" href="index.html">Home</a>
+        </div>
+    </div>
+
+    <div id="playerWinModal" class="unomgb-x-modal-backdrop" hidden>
+        <div class="modal">
+            <h2 id="playerWinTitle">Player won!</h2>
+            <p id="playerWinMessage" class="muted"></p>
+        </div>
+    </div>
+
+    <p id="toast" class="toast" role="status" hidden></p>
+
+    <script src="assets/js/game.js"></script>
+</body>
+
+</html>

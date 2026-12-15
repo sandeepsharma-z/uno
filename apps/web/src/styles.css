@@ -1,0 +1,29 @@
+@import url('/css/google-fonts.css');
+@import url('/css/bootstrap.min.css');
+@import url('/css/phosphor-regular.css');
+@import url('/css/phosphor-fill.css');
+@import url('/css/style.css');
+
+#root { min-height: 100%; }
+button:disabled { cursor: not-allowed; }
+.offline-banner { position: fixed; z-index: 9999; top: 8px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); padding: 9px 14px; border-radius: 12px; color: #2a2100; background: #ffe27a; text-align: center; font-size: 12px; font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+.boot-screen { min-height: 100vh; display: grid; place-content: center; gap: 18px; text-align: center; color: white; background: #111b4d; font-family: "Nunito Sans", sans-serif; }
+.boot-screen .brand-name { font-size: 46px; font-weight: 900; }
+.api-error { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(223,45,59,.35); border-radius: 10px; color: #b51f30; background: rgba(255,255,255,.7); font-size: 13px; font-weight: 800; }
+.lobby-nxt2-ready-btn { border: 1px solid rgba(22,190,122,.35); border-radius: 9px; padding: 8px 13px; color: #08794d; background: rgba(35,210,135,.12); font-weight: 900; }
+.lobby-nxt2-ready-btn.is-ready { color: white; background: #159a62; }
+.lobby-nxt2-settings-panel { margin: 14px 0; padding: 18px; border: 1px solid rgba(18,50,86,.12); border-radius: 16px; background: rgba(255,255,255,.66); }
+.lobby-nxt2-settings-panel .input-wrap { background: white; }
+.lobby-nxt2-settings-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.lobby-nxt2-settings-actions button { border: 0; border-radius: 9px; padding: 9px 14px; font-weight: 900; }
+.lobby-nxt2-settings-actions .save { color: white; background: #147bf2; }
+.unomgb-x-inline-error { position: fixed; z-index: 30; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 11px 16px; border-radius: 10px; color: white; background: #df2d3b; font-weight: 800; box-shadow: 0 12px 34px rgba(0,0,0,.25); }
+.unomgb-x-log-panel li { word-break: break-word; }
+.unomgb-x-modal-backdrop .modal { display: block; }
+.winner-actions { display: grid; gap: 10px; margin-top: 18px; }
+.unomgb-x-pass-button { min-height: 34px; padding: 6px 12px; border: 1px solid rgba(24,185,217,.45); border-radius: 9px; color: white; background: rgba(10,52,101,.88); font-weight: 900; }
+
+@media (max-width: 640px) {
+  .lobby-nxt2-header-actions .settings-label { display: none; }
+  .lobby-nxt2-settings-panel .row { --bs-gutter-y: .75rem; }
+}

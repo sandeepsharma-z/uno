@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111c54">
+  <title>UnoBash — Same Game. Bigger Fun.</title>
+
+  <link rel="stylesheet" href="assets/css/google-fonts.css">
+  <link rel="stylesheet" href="assets/css/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/css/phosphor-regular.css">
+  <link rel="stylesheet" href="assets/css/phosphor-fill.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+  <main class="hero">
+
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-vignette" aria-hidden="true"></div>
+
+    <div class="card-art-wrap" id="cardArt" aria-hidden="true">
+      <div class="card-art-float" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 768px)" srcset="assets/images/floating3-mobile.png">
+
+          <img src="assets/images/floating3.png" class="card-art" alt="">
+        </picture>
+      </div>
+    </div>
+
+    <div class="container hero-container">
+
+      <header class="topbar">
+        <a href="#" class="brand" aria-label="UnoBash home">
+
+          <span class="brand-name">Uno<span> Bash</span></span>
+        </a>
+
+        <button class="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music">
+          <span class="sound-icon"><i id="soundIcon" class="ph ph-speaker-slash"></i></span>
+          <span id="soundText">Sound Off</span>
+        </button>
+      </header>
+
+      <section class="hero-content">
+        <div class="intro">
+          <div class="eyebrow"><span></span> PLAY TOGETHER <span></span></div>
+          <h1>Same Game.<br><strong>Bigger Fun.</strong></h1>
+          <p>Play UNO online with your friends. Create a room, join in seconds, and let the cards decide.</p>
+        </div>
+
+        <div class="lobby-card">
+
+          <div class="lobby-top">
+            <div>
+              <small>GAME LOBBY</small>
+              <h2 id="formTitle">Create a game</h2>
+            </div>
+
+            <div class="live-pill">
+              <i></i>
+              Live
+            </div>
+          </div>
+
+
+          <div class="mode-switch" role="tablist">
+
+            <button class="mode active" id="createMode" type="button" aria-selected="true">
+              <i class="ph ph-plus-circle"></i>
+
+              <span>
+                <b>Create Room</b>
+                <em>Host a new game</em>
+              </span>
+            </button>
+
+
+            <button class="mode" id="joinMode" type="button" aria-selected="false">
+              <i class="ph ph-sign-in"></i>
+
+              <span>
+                <b>Join Room</b>
+                <em>Enter a room code</em>
+              </span>
+            </button>
+
+          </div>
+
+
+          <form id="lobbyForm" novalidate>
+
+            <div class="row g-3">
+              <div class="col-12">
+                <label for="name">PLAYER NAME</label>
+
+                <div class="input-wrap">
+                  <i class="ph ph-user"></i>
+
+                  <input id="name" maxlength="24" placeholder="Your name" autocomplete="name">
+                </div>
+              </div>
+
+              <div class="col-12" id="roomNameBlock">
+                <label for="roomName">ROOM NAME</label>
+
+                <div class="input-wrap">
+                  <i class="ph ph-dice-five"></i>
+
+                  <input id="roomName" maxlength="32" placeholder="Friday Night Game">
+                </div>
+              </div>
+
+              <div class="col-6" id="playersBlock">
+                <label for="players">PLAYERS</label>
+
+                <div class="input-wrap select-wrap">
+                  <i class="ph ph-users-three"></i>
+
+                  <select id="players">
+                    <option>2 Players</option>
+                    <option selected>4 Players</option>
+                    <option>6 Players</option>
+                    <option>8 Players</option>
+                  </select>
+
+                  <i class="ph ph-caret-down chevron"></i>
+                </div>
+              </div>
+
+              <div class="col-6" id="cardsBlock">
+                <label for="cards">CARDS</label>
+
+                <div class="input-wrap select-wrap">
+                  <i class="ph ph-stack"></i>
+
+                  <select id="cards">
+                    <option>5 Cards</option>
+                    <option selected>7 Cards</option>
+                    <option>10 Cards</option>
+                  </select>
+
+                  <i class="ph ph-caret-down chevron"></i>
+                </div>
+              </div>
+
+              <div class="col-12 d-none" id="codeBlock">
+                <label for="roomCode">ROOM CODE</label>
+
+                <div class="input-wrap">
+                  <i class="ph ph-hash"></i>
+
+                  <input id="roomCode" maxlength="10" placeholder="A7K9P2" autocomplete="off">
+                </div>
+              </div>
+
+            </div>
+
+            <a href="lobby.html" class="submit-btn" type="submit">
+
+              <span id="submitText">Create Room</span>
+
+              <i class="ph ph-arrow-right arrow"></i>
+
+            </a>
+
+          </form>
+
+
+          <div class="lobby-meta">
+
+            <span>
+              Private room
+            </span>
+
+            <span class="dot"></span>
+
+            <span id="metaText">
+              Share the room code with friends
+            </span>
+
+          </div>
+
+        </div>
+      </section>
+
+      <div class="bottom-hints">
+        <span>Fast gameplay</span>
+        <span>Play with friends</span>
+        <span>Desktop & mobile</span>
+      </div>
+    </div>
+
+    <div class="pointer-glow" id="pointerGlow" aria-hidden="true"></div>
+  </main>
+
+  <div class="toast-box" id="toast" role="status" aria-live="polite"></div>
+
+  <audio id="bgMusic" src="assets/images/hero-song.mp3" loop preload="metadata"></audio>
+
+  <script src="assets/js/script.js"></script>
+</body>
+
+</html>

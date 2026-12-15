@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111c54">
+    <title>UnoBash — Game Lobby</title>
+
+
+    <link rel="stylesheet" href="assets/css/google-fonts.css">
+    <link rel="stylesheet" href="assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="assets/css/phosphor-regular.css">
+    <link rel="stylesheet" href="assets/css/phosphor-fill.css">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+
+    <main class="lobby-nxt2-page">
+
+
+        <div class="lobby-nxt2-bg"></div>
+        <div class="lobby-nxt2-vignette"></div>
+
+
+        <div class="lobby-nxt2-card-art-home">
+            <img src="assets/images/floating-lobby.png" alt="">
+        </div>
+
+
+        <div class="container lobby-nxt2-container">
+
+
+            <header class="lobby-nxt2-header">
+
+
+                <a href="index.html" class="lobby-nxt2-home-btn">
+                    <i class="ph ph-arrow-left"></i>
+                    <span>Home</span>
+                </a>
+
+
+
+                <div class="lobby-nxt2-header-actions">
+
+
+                    <button class="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music">
+                        <span class="sound-icon">
+                            <i id="soundIcon" class="ph ph-speaker-slash"></i>
+                        </span>
+                        <span id="soundText">Sound Off</span>
+                    </button>
+
+
+                    <button type="button" class="lobby-nxt2-copy-btn" id="lobbyCopyBtn">
+                        <i class="ph ph-copy"></i>
+                        <span>Copy Code</span>
+                    </button>
+
+                </div>
+
+            </header>
+
+            <section class="lobby-nxt2-main">
+
+                <div class="lobby-nxt2-intro">
+
+                    <div class="lobby-nxt2-eyebrow">
+                        <span></span>
+                        GAME LOBBY
+                        <span></span>
+                    </div>
+
+                    <h1>
+                        UnoBash <strong>Room</strong>
+                    </h1>
+
+                    <p>
+                        Waiting for your friends to join.
+                        Share the room code and get ready to play.
+                    </p>
+
+                </div>
+
+
+                <div class="row g-3 lobby-nxt2-info-row">
+
+                    <!-- Room Code -->
+                    <div class="col-12 col-lg-6">
+
+                        <article class="lobby-nxt2-info-card">
+
+                            <!-- Right side decorative image -->
+                            <div class="lobby-nxt2-card-art">
+                                <img src="assets/images/lobby-1.png" alt="">
+                            </div>
+
+                            <div class="lobby-nxt2-info-icon">
+                                <i class="ph ph-hash"></i>
+                            </div>
+
+                            <div class="lobby-nxt2-info-content">
+
+                                <span class="lobby-nxt2-info-label">
+                                    ROOM CODE
+                                </span>
+
+                                <div class="lobby-nxt2-room-code-row">
+
+                                    <strong id="lobbyRoomCode">
+                                        A7K9P2
+                                    </strong>
+
+                                    <button type="button" class="lobby-nxt2-mini-copy" id="lobbyMiniCopyBtn"
+                                        aria-label="Copy room code">
+                                        <i class="ph ph-copy"></i>
+                                    </button>
+
+                                </div>
+                                <small>
+                                    Selected on previous screen
+                                </small>
+                            </div>
+
+                        </article>
+
+                    </div>
+
+
+                    <!-- Starting Cards -->
+                    <div class="col-12 col-lg-6">
+
+                        <article class="lobby-nxt2-info-card">
+                            <div class="lobby-nxt2-card-art">
+                                <img src="assets/images/lobby-2.png" alt="">
+                            </div>
+                            <div class="lobby-nxt2-info-icon">
+                                <i class="ph ph-stack"></i>
+                            </div>
+
+                            <div class="lobby-nxt2-info-content">
+
+                                <span class="lobby-nxt2-info-label">
+                                    STARTING CARDS
+                                </span>
+
+                                <strong class="lobby-nxt2-info-value" id="lobbyStartingCards">
+                                    7 Cards
+                                </strong>
+
+                                <small>
+                                    Selected on previous screen
+                                </small>
+
+                            </div>
+
+                        </article>
+
+                    </div>
+
+                </div>
+
+                <section class="lobby-nxt2-players-card">
+
+                    <div class="lobby-nxt2-section-header">
+
+                        <div>
+                            <span class="lobby-nxt2-section-label">
+                                PLAYERS
+                            </span>
+
+                            <h2>
+                                Ready to play
+                            </h2>
+                        </div>
+
+
+                        <div class="lobby-nxt2-player-count">
+                            <strong id="lobbyPlayerCount">
+                                1
+                            </strong>
+
+                            <span>/</span>
+
+                            <span id="lobbyMaxPlayers">
+                                4
+                            </span>
+                        </div>
+
+                    </div>
+
+
+
+                    <div class="lobby-nxt2-invite-row">
+
+                        <div class="lobby-nxt2-invite-icon">
+                            <i class="ph ph-link"></i>
+                        </div>
+
+                        <div class="lobby-nxt2-invite-text">
+                            <strong>Invite your friends</strong>
+                            <span>
+                                Share the room code with them to join.
+                            </span>
+                        </div>
+
+                        <button type="button" class="lobby-nxt2-invite-btn" id="lobbyInviteBtn">
+                            <i class="ph ph-share-network"></i>
+                            <span>Invite</span>
+                        </button>
+
+                    </div>
+
+
+
+                    <div class="lobby-nxt2-players-list" id="lobbyPlayersList">
+
+
+                        <div class="lobby-nxt2-player-row">
+
+                            <div class="lobby-nxt2-player-avatar">
+                                A
+                            </div>
+
+                            <div class="lobby-nxt2-player-info">
+
+                                <div class="lobby-nxt2-player-name-row">
+
+                                    <strong class="lobby-nxt2-player-name">
+                                        Ayush
+                                    </strong>
+
+                                    <span class="lobby-nxt2-host-badge">
+                                        <i class="ph ph-user-circle-plus"></i>
+                                        Host
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+                            <div class="lobby-nxt2-player-online">
+                                <i></i>
+                                Online
+                            </div>
+
+                        </div>
+                        <div class="lobby-nxt2-player-row">
+
+                            <div class="lobby-nxt2-player-avatar">
+                                R
+                            </div>
+
+                            <div class="lobby-nxt2-player-info">
+
+                                <div class="lobby-nxt2-player-name-row">
+
+                                    <strong class="lobby-nxt2-player-name">
+                                        Rahul
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+                            <div class="lobby-nxt2-player-actions">
+
+                                <div class="lobby-nxt2-player-online">
+                                    <i></i>
+                                    Online
+                                </div>
+
+                                <button type="button" class="lobby-nxt2-remove-btn" aria-label="Remove Rahul">
+                                    <i class="ph ph-x"></i>
+                                    <span>Remove</span>
+                                </button>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="lobby-nxt2-player-row lobby-nxt2-empty-player">
+
+                            <div class="lobby-nxt2-player-avatar empty">
+                                <i class="ph ph-user-plus"></i>
+                            </div>
+
+                            <div class="lobby-nxt2-player-info">
+
+                                <strong>
+                                    Waiting for player...
+                                </strong>
+
+                                <span>
+                                    Share the room code
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+
+                        <div class="lobby-nxt2-player-row lobby-nxt2-empty-player">
+
+                            <div class="lobby-nxt2-player-avatar empty">
+                                <i class="ph ph-user-plus"></i>
+                            </div>
+
+                            <div class="lobby-nxt2-player-info">
+
+                                <strong>
+                                    Waiting for player...
+                                </strong>
+
+                                <span>
+                                    Open slot
+                                </span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="lobby-nxt2-player-row lobby-nxt2-empty-player">
+
+                            <div class="lobby-nxt2-player-avatar empty">
+                                <i class="ph ph-user-plus"></i>
+                            </div>
+
+                            <div class="lobby-nxt2-player-info">
+
+                                <strong>
+                                    Waiting for player...
+                                </strong>
+
+                                <span>
+                                    Open slot
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="lobby-nxt2-start-wrap">
+
+                        <a href="game.html" class="lobby-nxt2-start-btn" id="lobbyStartBtn">
+                            <span>Start Game</span>
+
+                            <i class="ph ph-arrow-right"></i>
+                        </a>
+
+                        <p>
+                            At least 2 players are required to start.
+                        </p>
+
+                    </div>
+
+                </section>
+
+            </section>
+
+        </div>
+
+        <div class="lobby-nxt2-pointer-glow" id="lobbyPointerGlow"></div>
+
+    </main>
+
+    <div class="lobby-nxt2-toast" id="lobbyToast"></div>
+
+    <audio id="bgMusic" src="assets/images/hero-song.mp3" loop preload="metadata"></audio>
+
+    <script src="assets/js/script.js"></script>
+
+</body>
+
+</html>

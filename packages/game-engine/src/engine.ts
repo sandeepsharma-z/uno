@@ -1,0 +1,393 @@
+import { GameRuleError } from "./errors.js";
+import { createClassicDeck, shuffleDeck } from "./deck.js";
+import type {
+  CardColor,
+  CardInstance,
+  EngineRules,
+  PlayCardInput,
+  RandomIndex,
+  RoundProjection,
+  RoundState,
+} from "./types.js";
+
+const DEFAULT_RULES: EngineRules = {
+  startingHandSize: 7,
+  stacking: false,
+  sevenZero: false,
+  jumpIn: false,
+};
+
+function cloneState(state: RoundState): RoundState {
+  return structuredClone(state);
+}
+
+function topCard(state: RoundState): CardInstance {
+  const card = state.discardPile.at(-1);
+  if (!card) throw new Error("Round has no discard card.");
+  return card;
+}
+
+function playerIndexById(state: RoundState, playerId: string): number {
+  const index = state.players.findIndex((player) => player.id === playerId);
+  if (index === -1) throw new GameRuleError("OUT_OF_TURN", "Player is not active in this round.");
+  return index;
+}
+
+function moveIndex(state: RoundState, start: number, steps = 1): number {
+  const length = state.players.length;
+  return ((start + state.direction * steps) % length + length) % length;
+}
+
+function drawOne(state: RoundState): CardInstance {
+  if (state.drawPile.length === 0) recycleDiscardPile(state);
+  const card = state.drawPile.pop();
+  if (!card) throw new Error("No cards remain to draw.");
+  return card;
+}
+
+function drawMany(state: RoundState, playerIndex: number, amount: number): void {
+  const player = state.players[playerIndex]!;
+  for (let index = 0; index < amount; index += 1) player.hand.push(drawOne(state));
+  player.hasCalledUno = false;
+  if (state.unoCatchWindow?.targetPlayerId === player.id) state.unoCatchWindow = null;
+}
+
+function recycleDiscardPile(state: RoundState): void {
+  if (state.discardPile.length <= 1) throw new Error("Cannot recycle an empty discard pile.");
+  const retained = state.discardPile.pop()!;
+  state.drawPile = state.discardPile.reverse();
+  state.discardPile = [retained];
+}
+
+function closeExpiredUnoWindow(state: RoundState): void {
+  state.unoCatchWindow = null;
+}
+
+function assertCanAct(state: RoundState, playerId: string): number {
+  if (state.phase === "FINISHED") throw new GameRuleError("ROUND_FINISHED", "The round is finished.");
+  if (state.phase !== "AWAITING_PLAY") {
+    throw new GameRuleError("INVALID_PHASE", "The round is waiting for another decision.");
+  }
+
+  const index = playerIndexById(state, playerId);
+  if (index !== state.currentPlayerIndex) {
+    throw new GameRuleError("OUT_OF_TURN", "It is not this player's turn.");
+  }
+  return index;
+}
+
+function finishIfWinner(state: RoundState, playerId: string): boolean {
+  const player = state.players.find((candidate) => candidate.id === playerId)!;
+  if (player.hand.length > 0) return false;
+  state.winnerId = playerId;
+  state.phase = "FINISHED";
+  return true;
+}
+
+export function isCardPlayable(
+  card: CardInstance,
+  discard: CardInstance,
+  activeColor: CardColor | null,
+): boolean {
+  if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") return true;
+  if (card.color === activeColor) return true;
+  if (card.kind === "NUMBER" && discard.kind === "NUMBER") return card.value === discard.value;
+  return card.kind !== "NUMBER" && card.kind === discard.kind;
+}
+
+function hasMatchingColor(hand: readonly CardInstance[], activeColor: CardColor | null, excludingId: string): boolean {
+  return hand.some((card) => card.id !== excludingId && card.color === activeColor);
+}
+
+export function createRound(
+  playerIds: readonly string[],
+  options: Partial<EngineRules> & { dealerIndex?: number } = {},
+  randomIndex?: RandomIndex,
+): RoundState {
+  if (playerIds.length < 2 || playerIds.length > 10 || new Set(playerIds).size !== playerIds.length) {
+    throw new GameRuleError("INVALID_PLAYER_COUNT", "A round requires 2-10 unique players.");
+  }
+
+  const rules: EngineRules = { ...DEFAULT_RULES, ...options };
+  if (![5, 7, 10].includes(rules.startingHandSize)) {
+    throw new GameRuleError("INVALID_HAND_SIZE", "Starting hand must contain 5, 7 or 10 cards.");
+  }
+
+  const dealerIndex = options.dealerIndex ?? 0;
+  if (!Number.isInteger(dealerIndex) || dealerIndex < 0 || dealerIndex >= playerIds.length) {
+    throw new RangeError("Dealer index is outside the player list.");
+  }
+
+  const drawPile = shuffleDeck(createClassicDeck(), randomIndex);
+  const players = playerIds.map((id) => ({ id, hand: [] as CardInstance[], hasCalledUno: false, connected: true }));
+
+  for (let cardIndex = 0; cardIndex < rules.startingHandSize; cardIndex += 1) {
+    for (let offset = 1; offset <= players.length; offset += 1) {
+      const index = (dealerIndex + offset) % players.length;
+      players[index]!.hand.push(drawPile.pop()!);
+    }
+  }
+
+  let opening = drawPile.pop()!;
+  while (opening.kind === "WILD_DRAW_FOUR") {
+    drawPile.unshift(opening);
+    opening = drawPile.pop()!;
+  }
+
+  const state: RoundState = {
+    players,
+    drawPile,
+    discardPile: [opening],
+    dealerIndex,
+    currentPlayerIndex: (dealerIndex + 1) % players.length,
+    direction: 1,
+    activeColor: opening.color,
+    phase: "AWAITING_PLAY",
+    pendingWildFour: null,
+    unoCatchWindow: null,
+    drawnCardId: null,
+    winnerId: null,
+    version: 1,
+    rules,
+  };
+
+  if (opening.kind === "SKIP") state.currentPlayerIndex = moveIndex(state, state.currentPlayerIndex);
+  if (opening.kind === "DRAW_TWO") {
+    drawMany(state, state.currentPlayerIndex, 2);
+    state.currentPlayerIndex = moveIndex(state, state.currentPlayerIndex);
+  }
+  if (opening.kind === "REVERSE") {
+    state.direction = -1;
+    state.currentPlayerIndex = dealerIndex;
+  }
+  if (opening.kind === "WILD") {
+    state.activeColor = null;
+    state.phase = "AWAITING_OPENING_COLOR";
+  }
+
+  return state;
+}
+
+export function chooseOpeningColor(state: RoundState, playerId: string, color: CardColor): RoundState {
+  const next = cloneState(state);
+  if (next.phase !== "AWAITING_OPENING_COLOR") {
+    throw new GameRuleError("INVALID_PHASE", "The opening card does not require a color.");
+  }
+  if (next.players[next.currentPlayerIndex]!.id !== playerId) {
+    throw new GameRuleError("OUT_OF_TURN", "Only the opening player may choose the color.");
+  }
+  next.activeColor = color;
+  next.phase = "AWAITING_PLAY";
+  next.version += 1;
+  return next;
+}
+
+export function playCard(state: RoundState, input: PlayCardInput): RoundState {
+  const next = cloneState(state);
+  const playerIndex = assertCanAct(next, input.playerId);
+  closeExpiredUnoWindow(next);
+  const player = next.players[playerIndex]!;
+  const handIndex = player.hand.findIndex((card) => card.id === input.cardId);
+  if (handIndex === -1) throw new GameRuleError("CARD_NOT_OWNED", "The card is not in this player's hand.");
+
+  const card = player.hand[handIndex]!;
+  if (next.drawnCardId && card.id !== next.drawnCardId) {
+    throw new GameRuleError("MUST_PLAY_DRAWN_CARD", "Only the card drawn this turn may be played.");
+  }
+  if (!isCardPlayable(card, topCard(next), next.activeColor)) {
+    throw new GameRuleError("CARD_NOT_PLAYABLE", "The card does not match color, number or action.");
+  }
+  if ((card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") && !input.chosenColor) {
+    throw new GameRuleError("COLOR_REQUIRED", "A color is required for a wild card.");
+  }
+
+  const wildFourWasLegal = card.kind !== "WILD_DRAW_FOUR"
+    ? true
+    : !hasMatchingColor(player.hand, next.activeColor, card.id);
+
+  player.hand.splice(handIndex, 1);
+  next.discardPile.push(card);
+  next.drawnCardId = null;
+  player.hasCalledUno = player.hand.length === 1 && input.callUno === true;
+
+  if (player.hand.length === 1 && !player.hasCalledUno) {
+    next.unoCatchWindow = { targetPlayerId: player.id };
+  }
+
+  if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") {
+    next.activeColor = input.chosenColor!;
+  } else {
+    next.activeColor = card.color;
+  }
+
+  const pendingWinnerId = player.hand.length === 0 ? player.id : null;
+
+  switch (card.kind) {
+    case "SKIP":
+      next.currentPlayerIndex = moveIndex(next, playerIndex, 2);
+      break;
+    case "REVERSE":
+      next.direction = next.direction === 1 ? -1 : 1;
+      next.currentPlayerIndex = next.players.length === 2
+        ? playerIndex
+        : moveIndex(next, playerIndex);
+      break;
+    case "DRAW_TWO": {
+      const targetIndex = moveIndex(next, playerIndex);
+      drawMany(next, targetIndex, 2);
+      next.currentPlayerIndex = moveIndex(next, targetIndex);
+      break;
+    }
+    case "WILD_DRAW_FOUR": {
+      const targetIndex = moveIndex(next, playerIndex);
+      next.currentPlayerIndex = targetIndex;
+      next.pendingWildFour = {
+        playedByPlayerId: player.id,
+        targetPlayerId: next.players[targetIndex]!.id,
+        wasLegal: wildFourWasLegal,
+        chosenColor: input.chosenColor!,
+        pendingWinnerId,
+      };
+      next.phase = "AWAITING_WILD_FOUR_RESPONSE";
+      break;
+    }
+    default:
+      next.currentPlayerIndex = moveIndex(next, playerIndex);
+  }
+
+  next.version += 1;
+  if (card.kind !== "WILD_DRAW_FOUR" && pendingWinnerId) finishIfWinner(next, pendingWinnerId);
+  return next;
+}
+
+export function drawCard(state: RoundState, playerId: string): RoundState {
+  const next = cloneState(state);
+  const playerIndex = assertCanAct(next, playerId);
+  closeExpiredUnoWindow(next);
+  if (next.drawnCardId) throw new GameRuleError("ALREADY_DREW", "A card was already drawn this turn.");
+
+  const card = drawOne(next);
+  const player = next.players[playerIndex]!;
+  player.hand.push(card);
+  player.hasCalledUno = false;
+
+  if (isCardPlayable(card, topCard(next), next.activeColor)) {
+    next.drawnCardId = card.id;
+  } else {
+    next.currentPlayerIndex = moveIndex(next, playerIndex);
+  }
+
+  next.version += 1;
+  return next;
+}
+
+export function endTurnAfterDraw(state: RoundState, playerId: string): RoundState {
+  const next = cloneState(state);
+  const playerIndex = assertCanAct(next, playerId);
+  if (!next.drawnCardId) throw new GameRuleError("NO_DRAWN_CARD", "No playable drawn card is pending.");
+  next.drawnCardId = null;
+  next.currentPlayerIndex = moveIndex(next, playerIndex);
+  next.version += 1;
+  return next;
+}
+
+export function callUno(state: RoundState, playerId: string): RoundState {
+  const next = cloneState(state);
+  const player = next.players[playerIndexById(next, playerId)]!;
+  if (player.hand.length !== 1 || next.phase === "FINISHED") {
+    throw new GameRuleError("UNO_NOT_AVAILABLE", "UNO can be called only with one card remaining.");
+  }
+  player.hasCalledUno = true;
+  if (next.unoCatchWindow?.targetPlayerId === playerId) next.unoCatchWindow = null;
+  next.version += 1;
+  return next;
+}
+
+export function catchUno(state: RoundState, catchingPlayerId: string): RoundState {
+  const next = cloneState(state);
+  const targetId = next.unoCatchWindow?.targetPlayerId;
+  if (!targetId) throw new GameRuleError("UNO_CATCH_NOT_AVAILABLE", "There is no player to catch.");
+  if (targetId === catchingPlayerId) throw new GameRuleError("CANNOT_CATCH_SELF", "A player cannot catch themselves.");
+  playerIndexById(next, catchingPlayerId);
+  const targetIndex = playerIndexById(next, targetId);
+  drawMany(next, targetIndex, 2);
+  next.unoCatchWindow = null;
+  next.version += 1;
+  return next;
+}
+
+function assertWildFourTarget(state: RoundState, playerId: string): NonNullable<RoundState["pendingWildFour"]> {
+  if (state.phase !== "AWAITING_WILD_FOUR_RESPONSE" || !state.pendingWildFour) {
+    throw new GameRuleError("INVALID_PHASE", "No Wild Draw Four response is pending.");
+  }
+  if (state.pendingWildFour.targetPlayerId !== playerId) {
+    throw new GameRuleError("NOT_WILD_FOUR_TARGET", "Only the affected player may respond.");
+  }
+  return state.pendingWildFour;
+}
+
+function completeWildFour(state: RoundState, pendingWinnerId: string | null): void {
+  const targetIndex = state.currentPlayerIndex;
+  state.currentPlayerIndex = moveIndex(state, targetIndex);
+  state.pendingWildFour = null;
+  state.phase = "AWAITING_PLAY";
+  if (pendingWinnerId) finishIfWinner(state, pendingWinnerId);
+}
+
+export function acceptWildDrawFour(state: RoundState, playerId: string): RoundState {
+  const next = cloneState(state);
+  const pending = assertWildFourTarget(next, playerId);
+  drawMany(next, next.currentPlayerIndex, 4);
+  completeWildFour(next, pending.pendingWinnerId);
+  next.version += 1;
+  return next;
+}
+
+export function challengeWildDrawFour(state: RoundState, playerId: string): RoundState {
+  const next = cloneState(state);
+  const pending = assertWildFourTarget(next, playerId);
+
+  if (pending.wasLegal) {
+    drawMany(next, next.currentPlayerIndex, 6);
+  } else {
+    const offenderIndex = playerIndexById(next, pending.playedByPlayerId);
+    drawMany(next, offenderIndex, 4);
+  }
+
+  completeWildFour(next, pending.pendingWinnerId);
+  next.version += 1;
+  return next;
+}
+
+export function projectRoundForPlayer(state: RoundState, viewerId: string): RoundProjection {
+  playerIndexById(state, viewerId);
+  const pending = state.pendingWildFour
+    ? {
+        playedByPlayerId: state.pendingWildFour.playedByPlayerId,
+        targetPlayerId: state.pendingWildFour.targetPlayerId,
+        chosenColor: state.pendingWildFour.chosenColor,
+        pendingWinnerId: state.pendingWildFour.pendingWinnerId,
+      }
+    : null;
+
+  return {
+    players: state.players.map((player) => ({
+      id: player.id,
+      cardCount: player.hand.length,
+      ...(player.id === viewerId ? { hand: player.hand.map((card) => ({ ...card })) } : {}),
+      connected: player.connected,
+      hasCalledUno: player.hasCalledUno,
+    })),
+    topCard: { ...topCard(state) },
+    drawPileCount: state.drawPile.length,
+    currentPlayerId: state.players[state.currentPlayerIndex]!.id,
+    direction: state.direction,
+    activeColor: state.activeColor,
+    phase: state.phase,
+    pendingWildFour: pending,
+    unoCatchTargetPlayerId: state.unoCatchWindow?.targetPlayerId ?? null,
+    drawnCardId: state.drawnCardId,
+    winnerId: state.winnerId,
+    version: state.version,
+  };
+}

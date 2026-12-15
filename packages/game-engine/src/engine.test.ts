@@ -1,0 +1,218 @@
+import { describe, expect, it } from "vitest";
+import {
+  acceptWildDrawFour,
+  callUno,
+  catchUno,
+  challengeWildDrawFour,
+  createClassicDeck,
+  drawCard,
+  endTurnAfterDraw,
+  isCardPlayable,
+  playCard,
+  projectRoundForPlayer,
+  shuffleDeck,
+} from "./index.js";
+import type { CardColor, CardInstance, CardKind, RoundState } from "./types.js";
+
+function card(id: string, color: CardColor | null, kind: CardKind, value: number | null = null): CardInstance {
+  return { id, color, kind, value };
+}
+
+function fixture(overrides: Partial<RoundState> = {}): RoundState {
+  return {
+    players: [
+      {
+        id: "p1",
+        hand: [card("red-3", "RED", "NUMBER", 3), card("wild", null, "WILD")],
+        hasCalledUno: false,
+        connected: true,
+      },
+      {
+        id: "p2",
+        hand: [card("blue-3", "BLUE", "NUMBER", 3), card("green-8", "GREEN", "NUMBER", 8)],
+        hasCalledUno: false,
+        connected: true,
+      },
+      {
+        id: "p3",
+        hand: [card("yellow-4", "YELLOW", "NUMBER", 4), card("blue-7", "BLUE", "NUMBER", 7)],
+        hasCalledUno: false,
+        connected: true,
+      },
+    ],
+    drawPile: [
+      card("draw-blue-5", "BLUE", "NUMBER", 5),
+      card("draw-red-8", "RED", "NUMBER", 8),
+      card("draw-yellow-1", "YELLOW", "NUMBER", 1),
+      card("draw-green-1", "GREEN", "NUMBER", 1),
+      card("draw-blue-1", "BLUE", "NUMBER", 1),
+      card("draw-red-1", "RED", "NUMBER", 1),
+    ],
+    discardPile: [card("top-red-7", "RED", "NUMBER", 7)],
+    dealerIndex: 2,
+    currentPlayerIndex: 0,
+    direction: 1,
+    activeColor: "RED",
+    phase: "AWAITING_PLAY",
+    pendingWildFour: null,
+    unoCatchWindow: null,
+    drawnCardId: null,
+    winnerId: null,
+    version: 1,
+    rules: { startingHandSize: 7, stacking: false, sevenZero: false, jumpIn: false },
+    ...overrides,
+  };
+}
+
+describe("classic deck", () => {
+  it("creates 108 unique physical cards", () => {
+    const deck = createClassicDeck();
+    expect(deck).toHaveLength(108);
+    expect(new Set(deck.map((item) => item.id))).toHaveLength(108);
+    expect(deck.filter((item) => item.kind === "WILD")).toHaveLength(4);
+    expect(deck.filter((item) => item.kind === "WILD_DRAW_FOUR")).toHaveLength(4);
+  });
+
+  it("supports deterministic Fisher-Yates shuffling", () => {
+    const source = createClassicDeck().slice(0, 5);
+    const shuffled = shuffleDeck(source, () => 0);
+    expect(shuffled.map((item) => item.id)).not.toEqual(source.map((item) => item.id));
+    expect(source[0]!.id).not.toBe(shuffled[0]!.id);
+  });
+});
+
+describe("playability", () => {
+  const top = card("top", "RED", "NUMBER", 7);
+
+  it("matches by color, number or wild", () => {
+    expect(isCardPlayable(card("a", "RED", "NUMBER", 2), top, "RED")).toBe(true);
+    expect(isCardPlayable(card("b", "BLUE", "NUMBER", 7), top, "RED")).toBe(true);
+    expect(isCardPlayable(card("c", null, "WILD"), top, "RED")).toBe(true);
+    expect(isCardPlayable(card("d", "BLUE", "NUMBER", 2), top, "RED")).toBe(false);
+  });
+});
+
+describe("turn actions", () => {
+  it("plays a matching card and opens an UNO catch window", () => {
+    const next = playCard(fixture(), { playerId: "p1", cardId: "red-3" });
+    expect(next.players[0]!.hand).toHaveLength(1);
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.unoCatchWindow?.targetPlayerId).toBe("p1");
+    expect(next.activeColor).toBe("RED");
+  });
+
+  it("allows UNO to be declared as part of the play", () => {
+    const next = playCard(fixture(), { playerId: "p1", cardId: "red-3", callUno: true });
+    expect(next.players[0]!.hasCalledUno).toBe(true);
+    expect(next.unoCatchWindow).toBeNull();
+  });
+
+  it("catches a missed UNO and adds two cards", () => {
+    const played = playCard(fixture(), { playerId: "p1", cardId: "red-3" });
+    const caught = catchUno(played, "p2");
+    expect(caught.players[0]!.hand).toHaveLength(3);
+    expect(caught.unoCatchWindow).toBeNull();
+  });
+
+  it("lets a player call UNO before being caught", () => {
+    const played = playCard(fixture(), { playerId: "p1", cardId: "red-3" });
+    const called = callUno(played, "p1");
+    expect(called.players[0]!.hasCalledUno).toBe(true);
+    expect(called.unoCatchWindow).toBeNull();
+  });
+
+  it("keeps a playable drawn card pending and permits ending the turn", () => {
+    const state = fixture({
+      drawPile: [card("draw-red-9", "RED", "NUMBER", 9)],
+    });
+    const drawn = drawCard(state, "p1");
+    expect(drawn.drawnCardId).toBe("draw-red-9");
+    expect(drawn.currentPlayerIndex).toBe(0);
+    const ended = endTurnAfterDraw(drawn, "p1");
+    expect(ended.currentPlayerIndex).toBe(1);
+    expect(ended.drawnCardId).toBeNull();
+  });
+
+  it("automatically advances after drawing an unplayable card", () => {
+    const state = fixture({
+      drawPile: [card("draw-blue-9", "BLUE", "NUMBER", 9)],
+    });
+    const next = drawCard(state, "p1");
+    expect(next.currentPlayerIndex).toBe(1);
+    expect(next.drawnCardId).toBeNull();
+  });
+
+  it("applies skip", () => {
+    const state = fixture();
+    state.players[0]!.hand = [card("red-skip", "RED", "SKIP"), card("spare", "BLUE", "NUMBER", 1)];
+    const next = playCard(state, { playerId: "p1", cardId: "red-skip" });
+    expect(next.currentPlayerIndex).toBe(2);
+  });
+
+  it("reverses direction", () => {
+    const state = fixture();
+    state.players[0]!.hand = [card("red-reverse", "RED", "REVERSE"), card("spare", "BLUE", "NUMBER", 1)];
+    const next = playCard(state, { playerId: "p1", cardId: "red-reverse" });
+    expect(next.direction).toBe(-1);
+    expect(next.currentPlayerIndex).toBe(2);
+  });
+
+  it("makes reverse act like skip in a two-player round", () => {
+    const state = fixture({ players: fixture().players.slice(0, 2) });
+    state.players[0]!.hand = [card("red-reverse", "RED", "REVERSE"), card("spare", "BLUE", "NUMBER", 1)];
+    const next = playCard(state, { playerId: "p1", cardId: "red-reverse" });
+    expect(next.currentPlayerIndex).toBe(0);
+  });
+});
+
+describe("Wild Draw Four", () => {
+  it("penalizes the challenger with six when the play was legal", () => {
+    const state = fixture();
+    state.players[0]!.hand = [card("plus-four", null, "WILD_DRAW_FOUR"), card("blue-2", "BLUE", "NUMBER", 2)];
+    const played = playCard(state, {
+      playerId: "p1",
+      cardId: "plus-four",
+      chosenColor: "GREEN",
+    });
+    expect(played.phase).toBe("AWAITING_WILD_FOUR_RESPONSE");
+    const resolved = challengeWildDrawFour(played, "p2");
+    expect(resolved.players[1]!.hand).toHaveLength(8);
+    expect(resolved.currentPlayerIndex).toBe(2);
+    expect(resolved.activeColor).toBe("GREEN");
+  });
+
+  it("penalizes the offender with four when the play was illegal", () => {
+    const state = fixture();
+    state.players[0]!.hand = [card("plus-four", null, "WILD_DRAW_FOUR"), card("red-2", "RED", "NUMBER", 2)];
+    const played = playCard(state, {
+      playerId: "p1",
+      cardId: "plus-four",
+      chosenColor: "BLUE",
+    });
+    const resolved = challengeWildDrawFour(played, "p2");
+    expect(resolved.players[0]!.hand).toHaveLength(5);
+    expect(resolved.players[1]!.hand).toHaveLength(2);
+  });
+
+  it("draws four when accepted", () => {
+    const state = fixture();
+    state.players[0]!.hand = [card("plus-four", null, "WILD_DRAW_FOUR"), card("blue-2", "BLUE", "NUMBER", 2)];
+    const played = playCard(state, {
+      playerId: "p1",
+      cardId: "plus-four",
+      chosenColor: "YELLOW",
+    });
+    const resolved = acceptWildDrawFour(played, "p2");
+    expect(resolved.players[1]!.hand).toHaveLength(6);
+    expect(resolved.currentPlayerIndex).toBe(2);
+  });
+});
+
+describe("private projections", () => {
+  it("includes only the viewer's hand", () => {
+    const projected = projectRoundForPlayer(fixture(), "p1");
+    expect(projected.players[0]!.hand).toHaveLength(2);
+    expect(projected.players[1]!.hand).toBeUndefined();
+    expect(projected.players[1]!.cardCount).toBe(2);
+  });
+});

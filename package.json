@@ -1,0 +1,45 @@
+{
+  "name": "unobash",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-authoritative multiplayer card game",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  },
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "npm run dev --workspace=@unobash/server",
+    "dev:web": "npm run dev --workspace=@unobash/web",
+    "build": "npm run build --workspace=@unobash/contracts && npm run build --workspace=@unobash/game-engine && npm run build --workspace=@unobash/web && npm run build --workspace=@unobash/server",
+    "test": "npm run test --workspace=@unobash/game-engine",
+    "test:e2e": "node tests/e2e/local-flow.mjs",
+    "test:watch": "npm run test:watch --workspace=@unobash/game-engine",
+    "typecheck": "npm run build --workspace=@unobash/contracts && npm run build --workspace=@unobash/game-engine && npm run typecheck --workspace=@unobash/web && npm run typecheck --workspace=@unobash/server && tsc -p tsconfig.vercel.json",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "prisma": "7.10.1",
+    "playwright-core": "^1.57.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "^17.2.0",
+    "mariadb": "^3.4.0"
+  }
+}
