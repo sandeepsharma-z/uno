@@ -64,11 +64,14 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
             },
           });
           return { room: updatedRoom, player: host };
-        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
         return reply.code(201).send(serializeRoom(result.room, [result.player], result.player.id));
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") continue;
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === "P2002" || error.code === "P2034" || error.code === "P2039")
+        ) continue;
         throw error;
       }
     }
@@ -150,7 +153,7 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
       });
 
       return { room, players: [...players, player].sort((a, b) => a.seatIndex - b.seatIndex), playerId: player.id };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
     return reply.code(200).send(serializeRoom(result.room, result.players, result.playerId));
   });
@@ -296,7 +299,7 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
           },
         });
         return { matchId: match.id, roundId: round.id, eventId: event.id.toString() };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
       return reply.code(201).send(result);
     },
   );

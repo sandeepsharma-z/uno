@@ -1,5 +1,7 @@
 import { chromium } from "playwright-core";
 
+const baseUrl = (process.env.E2E_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
 const browser = await chromium.launch({
   executablePath: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   headless: true,
@@ -11,7 +13,7 @@ const host = await hostContext.newPage();
 const guest = await guestContext.newPage();
 
 try {
-  await host.goto("http://localhost:3000/", { waitUntil: "networkidle" });
+  await host.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
   await host.screenshot({ path: "test-output/e2e-home-desktop.png", fullPage: true });
   await host.getByLabel("PLAYER NAME").fill("E2E Host");
   await host.getByLabel("ROOM NAME").fill("Browser Test Room");
@@ -20,7 +22,7 @@ try {
   const roomCode = host.url().split("/").at(-1);
   if (!roomCode) throw new Error("Room code was not present in the lobby URL.");
 
-  await guest.goto("http://localhost:3000/", { waitUntil: "networkidle" });
+  await guest.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
   await guest.locator(".mode-switch .mode").nth(1).click();
   await guest.getByLabel("PLAYER NAME").fill("E2E Guest");
   await guest.getByLabel("ROOM CODE").fill(roomCode);
