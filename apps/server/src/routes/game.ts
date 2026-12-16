@@ -63,38 +63,43 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
   app.post<{ Params: { matchId: string; actionType: string } }>(
     "/api/v1/matches/:matchId/actions/:actionType",
     { preHandler: guard },
-    async (request) => {
+    async (request, reply) => {
+      const started = performance.now();
       const actionType = actionTypeSchema.parse(request.params.actionType);
       const action = gameActionSchema.parse(request.body);
       const sessionId = request.sessionContext!.session.id;
 
-      return db.$transaction(async (tx) => {
-        const matches = await tx.$queryRaw<Array<{ id: string; room_id: string }>>`
-          SELECT id, room_id FROM matches WHERE id = ${request.params.matchId} FOR UPDATE
+      let committed: RecentMove | undefined;
+      const result = await db.$transaction(async (tx) => {
+        // Read the locked round, rules and retry key in one database round trip.
+        const [row] = await tx.$queryRaw<Array<{
+          id: string; roomId: string; mode: string; status: string; stateVersion: bigint;
+          code: string; name: string; hostRoomPlayerId: string | null; startingHandSize: number;
+          turnTimeoutSeconds: number | null; scoreTarget: number | null; rules: string;
+          roundId: string; roundNumber: number; snapshot: string; actorId: string; retry: string | null; priorId: bigint | null;
+        }>>`
+          SELECT m.id, m.room_id AS roomId, m.mode, m.status, m.state_version AS stateVersion,
+            r.code, r.name, r.host_room_player_id AS hostRoomPlayerId, r.starting_hand_size AS startingHandSize,
+            r.turn_timeout_seconds AS turnTimeoutSeconds, r.score_target AS scoreTarget,
+            CAST(r.rules_json AS CHAR) AS rules, rd.id AS roundId, rd.round_number AS roundNumber,
+            CAST(rd.snapshot_json AS CHAR) AS snapshot, p.id AS actorId, a.id AS retry,
+            (SELECT MAX(e.id) FROM game_events e WHERE e.room_id = m.room_id) AS priorId
+          FROM matches m
+          JOIN rooms r ON r.id = m.room_id
+          JOIN rounds rd ON rd.match_id = m.id AND rd.round_number = m.current_round_number AND rd.status = 'ACTIVE'
+          JOIN room_players p ON p.room_id = m.room_id AND p.session_id = ${sessionId} AND p.status IN ('PLAYING','DISCONNECTED')
+          LEFT JOIN turn_actions a ON a.room_player_id = p.id AND a.idempotency_key = ${action.idempotencyKey}
+          WHERE m.id = ${request.params.matchId} FOR UPDATE
         `;
-        const lockedMatch = matches[0];
-        if (!lockedMatch) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Match was not found.");
-
-        const actor = await tx.roomPlayer.findUnique({
-          where: { roomId_sessionId: { roomId: lockedMatch.room_id, sessionId } },
-        });
-        if (!actor || !["PLAYING", "DISCONNECTED"].includes(actor.status)) {
-          throw new ApiProblem(404, "ROOM_NOT_FOUND", "You are not an active match player.");
-        }
-
-        const previous = await tx.turnAction.findUnique({
-          where: { roomPlayerId_idempotencyKey: { roomPlayerId: actor.id, idempotencyKey: action.idempotencyKey } },
-        });
-        const match = await tx.match.findUnique({ where: { id: lockedMatch.id } });
-        const room = await tx.room.findUnique({ where: { id: lockedMatch.room_id } });
-        const round = await tx.round.findFirst({
-          where: { matchId: lockedMatch.id, status: "ACTIVE" },
-          orderBy: { roundNumber: "desc" },
-        });
-        if (!match || !room || !round) throw new ApiProblem(409, "ROOM_STARTED", "No active round exists.");
+        if (!row) throw new ApiProblem(409, "ROOM_STARTED", "No active round for this player.");
+        const actor = { id: row.actorId };
+        const previous = row.retry;
+        const match = row;
+        const room = { ...row, id: row.roomId, rulesJson: JSON.parse(row.rules) as Prisma.JsonValue };
+        const round = { id: row.roundId, roundNumber: row.roundNumber, snapshotJson: JSON.parse(row.snapshot) as Prisma.JsonValue };
         const currentState = parseState(round.snapshotJson);
         const roster = await tx.roomPlayer.findMany({
-          where: { roomId: match.roomId },
+          where: { roomId: match.roomId, status: { in: ["PLAYING", "DISCONNECTED"] } },
           orderBy: { seatIndex: "asc" },
           select: { id: true, displayName: true, score: true },
         });
@@ -151,7 +156,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         }
 
         const currentPlayerId = nextState.players[nextState.currentPlayerIndex]!.id;
-        const finishedRound = await tx.round.update({
+        await tx.round.updateMany({
           where: { id: round.id },
           data: {
             currentRoomPlayerId: currentPlayerId,
@@ -167,7 +172,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
               : {}),
           },
         });
-        let updatedMatch = await tx.match.update({
+        await tx.match.updateMany({
           where: { id: match.id },
           data: {
             stateVersion: BigInt(nextState.version),
@@ -182,7 +187,9 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
             data: { status: "FINISHED", finishedAt: new Date() },
           });
         }
-        let responseRound = finishedRound;
+        let updatedMatch = { id: match.id, roomId: match.roomId, mode: match.mode,
+          status: finishMatch ? "FINISHED" : match.status, stateVersion: BigInt(nextState.version) };
+        let responseRound = { ...round, snapshotJson: nextState as unknown as Prisma.JsonValue };
         let roundStartedEventId: string | undefined;
         if (nextState.winnerId && match.mode === "CHAMPIONSHIP" && !championshipComplete) {
           const nextRoundNumber = round.roundNumber + 1;
@@ -228,7 +235,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
           roundStartedEventId = startedEvent.id.toString();
         }
 
-        await tx.turnAction.create({
+        await tx.turnAction.createMany({
           data: {
             matchId: match.id,
             roundId: round.id,
@@ -254,12 +261,22 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
           },
         });
 
+        if (!roundStartedEventId && row.priorId !== null) {
+          committed = {
+            priorId: row.priorId, event,
+            project: viewer => stateResponse(updatedMatch, responseRound, viewer, playerNames, room),
+          };
+        }
         return {
           ...stateResponse(updatedMatch, responseRound, actor.id, playerNames, room),
           lastEventId: roundStartedEventId ?? event.id.toString(),
           duplicate: false,
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+      reply.header("Server-Timing", `move;dur=${Math.round(performance.now() - started)}`);
+      if (committed) rememberMove(result.match.roomId, committed);
+      if (!result.duplicate) wakeRoom(result.match.roomId);
+      return result;
     },
   );
 
@@ -359,20 +376,28 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
       const timeoutSeconds = Math.min(Math.max(Number(request.query.timeout ?? 25), 0), 25);
       const deadline = Date.now() + timeoutSeconds * 1000;
       let nextDeadlineCheck = Date.now();
-      let events = await fetchEvents(request.params.roomId, after);
+      const read = async () => {
+        const move = recent.get(request.params.roomId);
+        if (move?.priorId === after) return [move.event];
+        return fetchEvents(request.params.roomId, after);
+      };
+      let events = await read();
 
       while (events.length === 0 && Date.now() < deadline && !request.raw.aborted) {
-        await delay(Math.min(180, Math.max(deadline - Date.now(), 0)));
+        await waitForMove(request.params.roomId, Math.min(140, Math.max(deadline - Date.now(), 0)));
         if (membership.room.turnTimeoutSeconds && Date.now() >= nextDeadlineCheck) {
           nextDeadlineCheck = Date.now() + 1000;
           await resolveExpiredTurn({ roomId: request.params.roomId });
         }
-        events = await fetchEvents(request.params.roomId, after);
+        events = await read();
       }
 
       const latestMatchId = [...events].reverse().find((event) => event.matchId)?.matchId;
       let snapshot: ReturnType<typeof stateResponse> | undefined;
-      if (latestMatchId) {
+      const move = recent.get(request.params.roomId);
+      if (move && move.event.id === events.at(-1)?.id) {
+        snapshot = move.project(membership.id);
+      } else if (latestMatchId) {
         const context = await findMatchContext(latestMatchId, request.sessionContext!.session.id, config.RECONNECT_GRACE_SECONDS);
         snapshot = stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence);
       }
@@ -543,8 +568,39 @@ async function fetchEvents(roomId: string, after: bigint) {
   });
 }
 
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+// Only serve a cached move to an authenticated member at its exact predecessor.
+type RecentMove = {
+  priorId: bigint;
+  event: Awaited<ReturnType<typeof fetchEvents>>[number];
+  project: (viewer: string) => ReturnType<typeof stateResponse>;
+};
+const recent = new Map<string, RecentMove>();
+function rememberMove(roomId: string, move: RecentMove) {
+  if (recent.size >= 128) recent.delete(recent.keys().next().value!);
+  recent.set(roomId, move);
+  setTimeout(() => {
+    if (recent.get(roomId) === move) recent.delete(roomId);
+  }, 5000).unref();
+}
+
+// Local listeners wake on commit. MySQL is the durable fallback across instances.
+const listeners = new Map<string, Set<() => void>>();
+function wakeRoom(roomId: string) {
+  listeners.get(roomId)?.forEach(wake => wake());
+}
+function waitForMove(roomId: string, ms: number) {
+  return new Promise<void>(resolve => {
+    const waiting = listeners.get(roomId) ?? new Set<() => void>();
+    listeners.set(roomId, waiting);
+    const timer = setTimeout(wake, ms);
+    function wake() {
+      clearTimeout(timer);
+      waiting.delete(wake);
+      if (!waiting.size) listeners.delete(roomId);
+      resolve();
+    }
+    waiting.add(wake);
+  });
 }
 
 function deadlineFrom(seconds: number | null): Date | null {
@@ -552,6 +608,12 @@ function deadlineFrom(seconds: number | null): Date | null {
 }
 
 async function resolveExpiredTurn(scope: { matchId?: string; roomId?: string }): Promise<void> {
+  const due = await db.round.findFirst({
+    where: { status: "ACTIVE", turnDeadlineAt: { lte: new Date() },
+      ...(scope.matchId ? { matchId: scope.matchId } : { match: { roomId: scope.roomId! } }) },
+    select: { id: true },
+  });
+  if (!due) return;
   await db.$transaction(async (tx) => {
     const match = scope.matchId
       ? await tx.match.findUnique({ where: { id: scope.matchId } })

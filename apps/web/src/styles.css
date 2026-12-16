@@ -29,8 +29,8 @@ button:disabled { cursor: not-allowed; }
 .game-flying-card.red { background: #ec334f; } .game-flying-card.yellow { color: #241b00; background: #ffd33d; } .game-flying-card.green { background: #21b878; } .game-flying-card.blue { background: #258ee5; } .game-flying-card.back { background: linear-gradient(145deg,#4d35b8,#181447); }
 .game-confetti { --drift: 0px; position: fixed; z-index: 10030; top: -24px; width: 9px; height: 16px; pointer-events: none; animation: game-confetti-fall 2.25s cubic-bezier(.2,.7,.35,1) forwards; }
 @keyframes game-confetti-fall { 0% { transform: translate3d(0,-20px,0) rotate(0); opacity: 1; } 100% { transform: translate3d(var(--drift),110vh,0) rotate(820deg); opacity: .15; } }
-.hand-card.playable:not(:disabled) { transition: transform .18s ease, filter .18s ease, box-shadow .18s ease; }
-.hand-card.playable:not(:disabled):hover { transform: translateY(-14px) rotate(-1deg); filter: brightness(1.08); }
+.hand-card.playable:not(:disabled) { animation: none; touch-action: manipulation; transition: filter .14s ease, box-shadow .14s ease; }
+.hand-card.playable:not(:disabled):hover { transform: none; filter: brightness(1.12); }
 .opponent.active { animation: active-player-glow 1.45s ease-in-out infinite alternate; }
 @keyframes active-player-glow { from { box-shadow: 0 0 0 rgba(255,211,61,0); } to { box-shadow: 0 0 24px rgba(255,211,61,.35); } }
 

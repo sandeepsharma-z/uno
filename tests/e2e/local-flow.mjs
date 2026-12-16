@@ -122,6 +122,35 @@ try {
     throw new Error(`Expected game audio and motion effects; host=${JSON.stringify(hostEffects)}, guest=${JSON.stringify(guestEffects)}.`);
   }
 
+  if (process.env.E2E_TURNS === "1") {
+    for (let index = 0; index < 5; index++) {
+      await Promise.race([host, guest].map(page => page.locator(".unomgb-x-pass-button, .unomgb-x-draw-pile:enabled, .unomgb-x-hand-status button").first().waitFor()));
+      const actor = await host.locator(".unomgb-x-hand-zone.active-turn").count() ? host : guest;
+      const peer = actor === host ? guest : host;
+      const pass = actor.locator(".unomgb-x-pass-button");
+      const playable = actor.locator(".hand-card:enabled").first();
+      const accept = actor.getByRole("button", { name: "Draw 4", exact: true });
+      const accepting = await accept.count();
+      const playing = !accepting && await playable.count();
+      const passing = !playing && await pass.count();
+      const before = await peer.locator(".opponent-count span").textContent();
+      const button = accepting ? accept : playing ? playable : passing ? pass : actor.locator(".unomgb-x-draw-pile");
+      const wild = playing && await playable.evaluate(el => el.classList.contains("wild"));
+      console.log("turn", index, actor === host ? "host" : "guest", await button.textContent({timeout:3000}));
+      const start = Date.now();
+      const response = actor.waitForResponse(r => r.url().includes("/actions/")).then(r => {
+        if (!r.ok()) throw new Error("Rejected turn: " + r.status());
+        return { ms: Date.now() - start, timing: r.headers()["server-timing"] };
+      });
+      await button.click({ timeout: 5000 });
+      const choice = actor.locator(".color-choice").first();
+      if (wild) await choice.click();
+      if (passing) await peer.locator(".unomgb-x-hand-zone.active-turn").waitFor();
+      else await peer.waitForFunction(n => document.querySelector(".opponent-count span")?.textContent !== n, before);
+      const peerMs = Date.now() - start;
+      console.log({ action: accepting ? "accept" : playing ? "play" : passing ? "pass" : "draw", peerMs, actorMs: await response });
+    }
+  }
   await host.screenshot({ path: "test-output/e2e-game-desktop.png", fullPage: true });
   await guest.screenshot({ path: "test-output/e2e-game-mobile.png", fullPage: true });
   console.log(JSON.stringify({ roomCode, joinLatencyMs, readyLatencyMs, hostCards, guestCards, syncLatencyMs, hostEffects, guestEffects, result: "passed" }));

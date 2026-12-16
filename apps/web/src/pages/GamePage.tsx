@@ -27,6 +27,7 @@ function Table() {
   const [grid, setGrid] = useState(false);
   const [logs, setLogs] = useState<string[]>(["The cards are on the table."]);
   const [notice, setNotice] = useState("");
+  const flyingCards = useRef(new Set<string>());
   const origin = useRef<{ id: string; rect: DOMRect } | null>(null);
   const acceptSnapshot = useCallback((next: GameSnapshot) => {
     setGame(current => {
@@ -95,8 +96,15 @@ function Table() {
 
   async function act(type: string, payload: Record<string, unknown> = {}) {
     if (!game) return; setBusy(true); setError("");
+    const played = type === "play-card" ? me?.hand?.find(card => card.id === payload.cardId) : undefined;
+    if (played) {
+      // Start travel immediately, but only change the turn/hand on server confirmation.
+      flyingCards.current.add(played.id);
+      animateCardTransfer(document.querySelector(".unomgb-x-hand-zone"), document.querySelector(".display-card"),
+        played, 1, origin.current?.id === played.id ? origin.current.rect : undefined);
+    }
     try { const next = await gameAction(matchId, type, game.round.state.version, payload); acceptSnapshot(next); }
-    catch (reason) { playGameSound("error"); gameVibrate(90); setError(reason instanceof Error ? reason.message : "Action was rejected."); await refresh(); }
+    catch (reason) { if (played) flyingCards.current.delete(played.id); playGameSound("error"); gameVibrate(90); setError(reason instanceof Error ? reason.message : "Action was rejected."); await refresh(); }
     finally { setBusy(false); }
   }
   async function toggleSound() { const next = !soundOn; await setGameSoundEnabled(next); setSoundOn(next); if (next) playGameSound("turn-mine"); }
@@ -140,13 +148,13 @@ function Table() {
     if (type === "ROUND_FINISHED" && typeof payload.actionType === "string") type = payload.actionType.toUpperCase().replaceAll("-", "_");
     if (type === "PLAY_CARD") {
       const card = payload.topCard as Partial<Card> | undefined;
-      const source = actorId === me?.id && origin.current?.id === card?.id ? origin.current?.rect : undefined;
-      animateCardTransfer(actor, document.querySelector(".display-card"), card, 1, source);
+      const previewed = actorId === me?.id && card?.id && flyingCards.current.delete(card.id);
+      if (!previewed) animateCardTransfer(actor, document.querySelector(".display-card"), card);
       window.setTimeout(() => {
         if (!actor?.isConnected) return;
         playGameSound(soundForCard(card));
         animateCardImpact(card, String(payload.activeColor), payload.direction === -1);
-      }, 280);
+      }, previewed ? 0 : 280);
       animateDrawResults(payload);
       if (card?.kind && card.kind !== "NUMBER") gameVibrate([35, 25, 65]);
     } else if (type === "DRAW_CARD") {
