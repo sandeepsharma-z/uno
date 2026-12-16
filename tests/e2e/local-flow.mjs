@@ -78,7 +78,11 @@ try {
     else throw new Error("No player could perform the opening action.");
   }
 
-  await host.waitForTimeout(1_200);
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const animationTotal = await host.evaluate(() => window.__unoAnimationCount ?? 0) + await guest.evaluate(() => window.__unoAnimationCount ?? 0);
+    if (animationTotal > 0) break;
+    await host.waitForTimeout(750);
+  }
   const hostEffects = await host.evaluate(() => ({ sounds: window.__unoSoundCount ?? 0, animations: window.__unoAnimationCount ?? 0 }));
   const guestEffects = await guest.evaluate(() => ({ sounds: window.__unoSoundCount ?? 0, animations: window.__unoAnimationCount ?? 0 }));
   if (hostEffects.sounds + guestEffects.sounds === 0 || hostEffects.animations + guestEffects.animations === 0) {
