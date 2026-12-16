@@ -51,8 +51,12 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
     { preHandler: guard },
     async (request) => {
       await resolveExpiredTurn({ matchId: request.params.matchId });
+      // Read the cursor first so a concurrent play cannot be skipped during initial load.
+      const latest = await db.gameEvent.findFirst({
+        where: { matchId: request.params.matchId }, orderBy: { id: "desc" }, select: { id: true },
+      });
       const context = await findMatchContext(request.params.matchId, request.sessionContext!.session.id, config.RECONNECT_GRACE_SECONDS);
-      return stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence);
+      return { ...stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence), lastEventId: latest?.id.toString() ?? "0" };
     },
   );
 
@@ -354,11 +358,15 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
       const after = parseCursor(request.query.after);
       const timeoutSeconds = Math.min(Math.max(Number(request.query.timeout ?? 25), 0), 25);
       const deadline = Date.now() + timeoutSeconds * 1000;
+      let nextDeadlineCheck = Date.now();
       let events = await fetchEvents(request.params.roomId, after);
 
       while (events.length === 0 && Date.now() < deadline && !request.raw.aborted) {
         await delay(Math.min(180, Math.max(deadline - Date.now(), 0)));
-        if (membership.room.turnTimeoutSeconds) await resolveExpiredTurn({ roomId: request.params.roomId });
+        if (membership.room.turnTimeoutSeconds && Date.now() >= nextDeadlineCheck) {
+          nextDeadlineCheck = Date.now() + 1000;
+          await resolveExpiredTurn({ roomId: request.params.roomId });
+        }
         events = await fetchEvents(request.params.roomId, after);
       }
 
@@ -497,7 +505,7 @@ function eventTypeFor(actionType: string, state: RoundState): string {
 
 function publicEventPayload(actionType: string, playerId: string, previousState: RoundState, state: RoundState): Prisma.InputJsonValue {
   const player = state.players.find((item) => item.id === playerId)!;
-  const tracksDraws = ["draw-card", "catch-uno", "accept-wild-four", "challenge-wild-four"].includes(actionType);
+  const tracksDraws = (actionType === "play-card" && state.discardPile.at(-1)?.kind === "DRAW_TWO") || ["draw-card", "catch-uno", "accept-wild-four", "challenge-wild-four"].includes(actionType);
   const draws = tracksDraws ? state.players.flatMap((nextPlayer) => {
     const previousPlayer = previousState.players.find((item) => item.id === nextPlayer.id);
     const count = Math.max(0, nextPlayer.hand.length - (previousPlayer?.hand.length ?? nextPlayer.hand.length));

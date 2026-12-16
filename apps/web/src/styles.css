@@ -34,36 +34,51 @@ button:disabled { cursor: not-allowed; }
 .opponent.active { animation: active-player-glow 1.45s ease-in-out infinite alternate; }
 @keyframes active-player-glow { from { box-shadow: 0 0 0 rgba(255,211,61,0); } to { box-shadow: 0 0 24px rgba(255,211,61,.35); } }
 
-.game-card-impact { position: fixed; z-index: 10025; inset: 0; display: grid; place-items: center; pointer-events: none; overflow: hidden; animation: card-impact-screen 1.12s ease-out forwards; }
-.game-card-impact::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,.22), transparent 42%); animation: card-impact-flash .65s ease-out forwards; }
-.game-card-impact__burst { position: absolute; width: 132px; aspect-ratio: 1; border: 9px solid currentColor; border-radius: 50%; opacity: .8; animation: card-impact-burst .72s cubic-bezier(.1,.7,.2,1) forwards; }
-.game-card-impact strong { position: relative; display: grid; place-items: center; min-width: 132px; min-height: 132px; padding: 20px; border: 7px solid #fff; border-radius: 50%; color: #fff; background: #20256f; font: 1000 clamp(56px,12vw,132px)/.8 "Nunito Sans",sans-serif; font-style: italic; text-align: center; text-shadow: 0 5px 0 rgba(0,0,0,.28); box-shadow: 0 0 0 8px rgba(0,0,0,.18), 0 26px 80px rgba(0,0,0,.55); animation: card-impact-slam .9s cubic-bezier(.15,.85,.2,1) forwards; }
-.game-card-impact.red { color: #ff3857; } .game-card-impact.red strong { background: #e82d49; }
-.game-card-impact.yellow { color: #ffd52e; } .game-card-impact.yellow strong { color: #2b2300; background: #ffd52e; text-shadow: 0 4px 0 rgba(255,255,255,.4); }
-.game-card-impact.green { color: #25d58a; } .game-card-impact.green strong { background: #18a96a; }
-.game-card-impact.blue { color: #27a1ff; } .game-card-impact.blue strong { background: #167bd0; }
-.game-card-impact.wild { color: #fff; }
-.game-card-impact.wild strong { border-radius: 32px; background: conic-gradient(#e9324c 0 25%,#ffd42e 0 50%,#24c17d 0 75%,#258fe5 0); font-size: clamp(40px,8vw,86px); }
-.game-card-impact--skip strong { animation-name: card-impact-skip; }
-.game-card-impact--reverse strong { animation-name: card-impact-reverse; }
-.game-card-impact--draw-two strong,.game-card-impact--wild-draw-four strong { min-width: 162px; min-height: 162px; animation-name: card-impact-penalty; }
+.unomgb-x-game-shell, .game-card-impact {
+  --ink-red: #ef334d; --ink-blue: #238bf5; --ink-yellow: #ffd232; --ink-green: #11b67b;
+}
+.unomgb-x-hand-heading-actions > span, .opponent-avatar strong { color: white; }
+.chosen-color {
+  position: absolute; bottom: -8px; z-index: 5; padding: 3px 12px; border: 2px solid white;
+  border-radius: 14px; font: 900 12px "Nunito Sans",sans-serif; color: white; box-shadow: 0 3px 9px #00163866;
+}
+.chosen-color.red { background: var(--ink-red); }
+.chosen-color.green { background: var(--ink-green); }
+.chosen-color.blue { background: var(--ink-blue); }
+.chosen-color.yellow { background: var(--ink-yellow); color: #151836; }
+.game-flying-card.wild { background: conic-gradient(#ef334d 25%, #ffd232 0 50%, #11b67b 0 75%, #238bf5 0); }
+.game-flying-card::before { content: ""; position: absolute; inset: 5% 10%; border: 1.5px solid #fffd; border-radius: 50%; transform: rotate(32deg); }
+.game-card-impact { position: fixed; pointer-events: none; z-index: 10025; display: grid; place-items: center; width: 0; height: 0; }
+.game-card-impact__burst, .game-card-impact strong { position: absolute; border-radius: 50%; }
+.game-card-impact__burst {
+  width: clamp(88px, 12vw, 152px); aspect-ratio: 1; border: 4px solid var(--accent);
+  box-shadow: 0 0 18px var(--accent); animation: ripple .44s ease-out both;
+}
+.game-card-impact strong {
+  display: grid; place-items: center; width: clamp(72px, 10vw, 130px); aspect-ratio: 1;
+  border: 4px solid white; color: white; background: #081438;
+  box-shadow: 0 6px 24px #02133180, inset 0 0 22px var(--accent);
+  font: italic 900 clamp(40px, 6vw, 78px)/1 "Nunito Sans",sans-serif;
+  animation: stamp .63s ease-out both;
+}
+.game-card-impact--reverse strong { animation-name: spin-card; }
+.game-card-impact--skip strong { animation-name: sweep; }
+.game-card-impact.wild strong {
+  background: radial-gradient(circle, #0c1942 56%, transparent 58%), conic-gradient(#ef334d 25%, #ffd232 0 50%, #11b67b 0 75%, #238bf5 0);
+}
+.game-card-impact--wild strong { font-size: clamp(18px, 2.6vw, 33px); animation-name: spin-card; }
+@keyframes ripple { from { scale: .7; } to { scale: 1.85; opacity: 0; } }
+@keyframes stamp { from { scale: 1.6; opacity: 0; } 30% { scale: .91; } 58% { scale: 1; opacity: 1; } to { scale: .75; opacity: 0; } }
+@keyframes spin-card { from { rotate: var(--spin); scale: .3; } 62% { rotate: 0deg; scale: 1.12; opacity: 1; } to { scale: .8; opacity: 0; } }
+@keyframes sweep { from { translate: -70% 0; opacity: 0; } 32%,65% { translate: 0; opacity: 1; } to { translate: 70% 0; opacity: 0; } }
 .game-call-impact { position: fixed; z-index: 10040; top: 50%; left: 50%; pointer-events: none; padding: .2em .42em; border: clamp(5px,1vw,12px) solid #fff; border-radius: 28px; color: #fff; background: #e42643; font: 1000 clamp(64px,17vw,190px)/.9 "Nunito Sans",sans-serif; font-style: italic; letter-spacing: -.07em; text-shadow: 0 8px 0 rgba(0,0,0,.25); box-shadow: 0 28px 90px rgba(0,0,0,.65); transform: translate(-50%,-50%); animation: game-call-pop 1s cubic-bezier(.15,.8,.2,1) forwards; }
 .game-call-impact.is-catch { color: #151836; background: #ffd22e; font-size: clamp(48px,13vw,140px); }
-@keyframes card-impact-screen { 0%,68% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes card-impact-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes card-impact-burst { from { transform: scale(.25); opacity: 1; } to { transform: scale(4.8); opacity: 0; } }
-@keyframes card-impact-slam { 0% { transform: translateY(-70vh) rotate(-18deg) scale(.4); } 55% { transform: translateY(0) rotate(3deg) scale(1.18); } 72% { transform: rotate(-2deg) scale(.96); } 100% { transform: scale(1); } }
-@keyframes card-impact-skip { 0% { transform: translateX(-105vw) rotate(-540deg); } 58% { transform: translateX(0) rotate(8deg) scale(1.22); } 100% { transform: rotate(0) scale(1); } }
-@keyframes card-impact-reverse { 0% { transform: scale(.25) rotate(-720deg); } 62% { transform: scale(1.24) rotate(24deg); } 100% { transform: scale(1) rotate(0); } }
-@keyframes card-impact-penalty { 0% { transform: scale(4.5) rotate(12deg); opacity: 0; } 42% { transform: scale(.82) rotate(-6deg); opacity: 1; } 68% { transform: scale(1.22) rotate(3deg); } 100% { transform: scale(1); } }
 @keyframes game-call-pop { 0% { transform: translate(-50%,-50%) scale(4) rotate(-12deg); opacity: 0; } 35% { transform: translate(-50%,-50%) scale(.82) rotate(4deg); opacity: 1; } 58% { transform: translate(-50%,-50%) scale(1.08) rotate(-2deg); } 78% { opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1.45); opacity: 0; } }
 
 @media (max-width: 640px) {
   .lobby-nxt2-page { background-position: 58% center; }
   .lobby-nxt2-header-actions .settings-label { display: none; }
   .lobby-nxt2-settings-panel .row { --bs-gutter-y: .75rem; }
-  .game-card-impact strong { min-width: 105px; min-height: 105px; }
-  .game-card-impact--draw-two strong,.game-card-impact--wild-draw-four strong { min-width: 130px; min-height: 130px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

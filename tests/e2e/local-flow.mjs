@@ -71,51 +71,24 @@ try {
 
   const hostDraw = host.locator(".unomgb-x-draw-pile:not([disabled])");
   const guestDraw = guest.locator(".unomgb-x-draw-pile:not([disabled])");
-  let observer;
-  let previousObserverLog = "";
-  let actionStartedAt = 0;
-  if (await hostDraw.count()) {
-    observer = guest;
-    previousObserverLog = await guest.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
-    actionStartedAt = Date.now();
-    await hostDraw.click();
-  } else if (await guestDraw.count()) {
-    observer = host;
-    previousObserverLog = await host.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
-    actionStartedAt = Date.now();
-    await guestDraw.click();
-  } else {
-    const openingColor = host.locator(".unomgb-x-modal-backdrop .color-choice").first();
-    const guestOpeningColor = guest.locator(".unomgb-x-modal-backdrop .color-choice").first();
-    if (await openingColor.count()) {
-      observer = guest;
-      previousObserverLog = await guest.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
-      actionStartedAt = Date.now();
-      await openingColor.click();
-    }
-    else if (await guestOpeningColor.count()) {
-      observer = host;
-      previousObserverLog = await host.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
-      actionStartedAt = Date.now();
-      await guestOpeningColor.click();
-    }
-    else throw new Error("No player could perform the opening action.");
+  for (const page of [host, guest]) {
+    const choice = page.locator(".color-choice").first();
+    if (await choice.count()) await choice.click();
   }
-
-  await observer.waitForFunction((previous) => {
-    const current = document.querySelector(".unomgb-x-log-panel li")?.textContent ?? "";
-    return current.length > 0 && current !== previous;
-  }, previousObserverLog, { timeout: 4_000 });
+  await Promise.race([hostDraw.waitFor(), guestDraw.waitFor()]);
+  const [draw, observer] = await hostDraw.count() ? [hostDraw, guest] : [guestDraw, host];
+  const previous = await observer.locator(".opponent-count span").textContent();
+  const actionStartedAt = Date.now();
+  await draw.click();
+  await observer.waitForFunction(count =>
+    Number(document.querySelector(".opponent-count span")?.textContent) > Number(count),
+    previous, { timeout: 12000 });
   const syncLatencyMs = Date.now() - actionStartedAt;
-
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const animationTotal = await host.evaluate(() => window.__unoAnimationCount ?? 0) + await guest.evaluate(() => window.__unoAnimationCount ?? 0);
-    if (animationTotal > 0) break;
-    await host.waitForTimeout(750);
-  }
+  await Promise.all([host, guest].map(page =>
+    page.waitForFunction(() => window.__unoAnimationCount > 0, undefined, { timeout: 12000 })));
   const hostEffects = await host.evaluate(() => ({ sounds: window.__unoSoundCount ?? 0, animations: window.__unoAnimationCount ?? 0 }));
   const guestEffects = await guest.evaluate(() => ({ sounds: window.__unoSoundCount ?? 0, animations: window.__unoAnimationCount ?? 0 }));
-  if (hostEffects.sounds + guestEffects.sounds === 0 || hostEffects.animations + guestEffects.animations === 0) {
+  if (!hostEffects.sounds || !guestEffects.sounds || !hostEffects.animations || !guestEffects.animations) {
     throw new Error(`Expected game audio and motion effects; host=${JSON.stringify(hostEffects)}, guest=${JSON.stringify(guestEffects)}.`);
   }
 

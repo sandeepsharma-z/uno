@@ -11,6 +11,11 @@ import {
 const colors: CardColor[] = ["RED", "YELLOW", "GREEN", "BLUE"];
 
 export function GamePage() {
+  const { matchId } = useParams();
+  return <Table key={matchId} />;
+}
+
+function Table() {
   const { matchId = "" } = useParams();
   const navigate = useNavigate();
   const [game, setGame] = useState<GameSnapshot | null>(null);
@@ -22,14 +27,62 @@ export function GamePage() {
   const [grid, setGrid] = useState(false);
   const [logs, setLogs] = useState<string[]>(["The cards are on the table."]);
   const [notice, setNotice] = useState("");
-  const eventStreamReady = useRef(false);
+  const origin = useRef<{ id: string; rect: DOMRect } | null>(null);
+  const acceptSnapshot = useCallback((next: GameSnapshot) => {
+    setGame(current => {
+      if (!current || next.round.number > current.round.number) return next;
+      if (next.round.number < current.round.number || next.round.state.version < current.round.state.version) return current;
+      return next;
+    });
+  }, []);
   const previousTurn = useRef<string | null>(null);
   const gameOpenPlayed = useRef(false);
   const celebratedWinner = useRef<string | null>(null);
 
-  const refresh = useCallback(async () => { try { setGame(await getMatch(matchId)); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : "Game could not be loaded."); } }, [matchId]);
+  const refresh = useCallback(async () => { try { acceptSnapshot(await getMatch(matchId)); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : "Game could not be loaded."); } }, [matchId, acceptSnapshot]);
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => { if (!game) return; const controller = new AbortController(); let cursor = game.lastEventId ?? "0"; const listen = async () => { while (!controller.signal.aborted) { try { const batch = await waitForEvents(game.match.roomId, cursor, controller.signal); cursor = batch.cursor; const restarted = batch.events.find((event) => event.type === "MATCH_RESTARTED" && typeof event.payload.matchId === "string"); if (restarted) { navigate(`/game/${String(restarted.payload.matchId)}`, { replace: true }); return; } if (batch.events.length > 0) { setLogs((items) => [...batch.events.map(eventLabel).reverse(), ...items].slice(0, 8)); if (eventStreamReady.current) batch.events.forEach((event) => handleEventEffect(event.type, event.payload)); else eventStreamReady.current = true; if (batch.snapshot) setGame(batch.snapshot); else await refresh(); } } catch { if (!controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, 350)); } } }; void listen(); return () => controller.abort(); }, [game?.match.roomId, matchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!game) return;
+    const controller = new AbortController();
+    let cursor = game.lastEventId ?? "0";
+    async function listen(roomId: string) {
+      while (!controller.signal.aborted) {
+        try {
+          const batch = await waitForEvents(roomId, cursor, controller.signal);
+          if (controller.signal.aborted) return;
+          cursor = batch.cursor;
+          const restart = [...batch.events].reverse().find(event => event.type === "MATCH_RESTARTED");
+          if (typeof restart?.payload.matchId === "string") {
+            navigate("/game/" + restart.payload.matchId, { replace: true });
+            return;
+          }
+          if (!batch.events.length) continue;
+          if (batch.snapshot?.match.id === matchId) acceptSnapshot(batch.snapshot);
+          else await refresh();
+          const labels = batch.events.map(event => {
+            const actor = game?.round.state.players.find(p => p.id === event.payload.playerId);
+            const card = event.payload.topCard as Card | undefined;
+            const move = card ? "played " + (card.color ? card.color.toLowerCase() + " " : "") + cardLabel(card)
+              : event.type.toLowerCase().replaceAll("_", " ");
+            return (actor?.displayName ?? "Game") + " · " + move;
+          });
+          setLogs(items => [...labels.reverse(), ...items].slice(0, 8));
+          if (!document.hidden) batch.events.slice(-2).forEach(event => handleEventEffect(event.type, event.payload));
+        } catch {
+          if (!controller.signal.aborted) await new Promise(resolve => setTimeout(resolve, 350));
+        }
+      }
+    }
+    const resume = () => { if (!document.hidden) void refresh(); };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    void listen(game.match.roomId);
+    return () => {
+      controller.abort();
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [game?.match.roomId, matchId, refresh, navigate]);
 
   useEffect(() => { const open = () => { void unlockGameAudio().then(() => { if (!gameOpenPlayed.current) { gameOpenPlayed.current = true; playGameSound("game-open"); } }); }; open(); document.addEventListener("pointerdown", open, { once: true }); return () => document.removeEventListener("pointerdown", open); }, []);
 
@@ -42,12 +95,20 @@ export function GamePage() {
 
   async function act(type: string, payload: Record<string, unknown> = {}) {
     if (!game) return; setBusy(true); setError("");
-    try { const next = await gameAction(matchId, type, game.round.state.version, payload); setGame(next); setLogs((items) => [`${actionLabel(type)}.`, ...items].slice(0, 8)); }
+    try { const next = await gameAction(matchId, type, game.round.state.version, payload); acceptSnapshot(next); }
     catch (reason) { playGameSound("error"); gameVibrate(90); setError(reason instanceof Error ? reason.message : "Action was rejected."); await refresh(); }
     finally { setBusy(false); }
   }
   async function toggleSound() { const next = !soundOn; await setGameSoundEnabled(next); setSoundOn(next); if (next) playGameSound("turn-mine"); }
-  function isPlayable(card: Card) { if (!state) return false; const exact = card.color === state.topCard.color && card.kind === state.topCard.kind && card.value === state.topCard.value; if (!isMyTurn) return state.rules.jumpIn && exact && state.pendingDrawAmount === 0; if (state.pendingDrawAmount > 0) return state.rules.stacking && card.kind === state.pendingDrawKind; if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") return true; return card.color === state.activeColor || card.kind === state.topCard.kind || (card.kind === "NUMBER" && state.topCard.kind === "NUMBER" && card.value === state.topCard.value); }
+  function isPlayable(card: Card) {
+    if (!state || state.phase !== "AWAITING_PLAY" || state.winnerId) return false;
+    if (state.drawnCardId) return isMyTurn && card.id === state.drawnCardId;
+    const top = state.topCard;
+    const sameFace = card.kind === top.kind && (card.kind !== "NUMBER" || card.value === top.value);
+    if (!isMyTurn) return state.rules.jumpIn && !state.pendingDrawAmount && sameFace && card.color === top.color;
+    if (state.pendingDrawAmount) return state.rules.stacking && card.kind === state.pendingDrawKind;
+    return card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR" || card.color === state.activeColor || sameFace;
+  }
   function selectCard(card: Card) { if (!isPlayable(card) || busy) return; if (state?.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) setSwapCard(card); else if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") setWildCard(card); else void act("play-card", { cardId: card.id }); }
   async function restart() { setBusy(true); setError(""); try { const next = await restartMatch(matchId); navigate(`/game/${next.matchId}`, { replace: true }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not restart the game."); } finally { setBusy(false); } }
 
@@ -59,10 +120,10 @@ export function GamePage() {
     <div className="unobsh-m-gboard-bg" /><div className="unobsh-m-gboard-bg-overlay" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-one" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-two" />
     <div className="container-fluid unobsh-m-gboard-page">
       <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => navigate("/")}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" aria-live="polite"><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" onClick={() => void toggleSound()}>{soundOn ? "Sound On" : "Sound"}</button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 1 || busy} onClick={() => void act("call-uno")}>UNO</button>{state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" onClick={() => void act("catch-uno")}>Catch UNO</button>}</div></header>
-      <section className="unomgb-x-opponents">{opponents.map((player) => <article data-player-id={player.id} className={`opponent ${player.id === state.currentPlayerId ? "active" : ""}`} key={player.id}><div className="opponent-avatar"><i className="ph ph-user-circle opponent-player-icon" /></div><div className="opponent-meta"><strong>{player.displayName}</strong><small><span className="opponent-online-dot" />{player.id === state.currentPlayerId ? "Your Turn" : player.connected ? "Online" : "Reconnecting"}</small></div><div className="opponent-count"><span>{player.cardCount}</span><small>CARDS</small></div></article>)}</section>
-      <section className="unomgb-x-board"><div className="unomgb-x-pile-wrap"><button className="unomgb-x-draw-pile" type="button" disabled={!isMyTurn || busy || state.phase !== "AWAITING_PLAY"} onClick={() => void act("draw-card")} aria-label="Draw card" /><span className="unomgb-x-pile-label">DRAW CARDS · {state.drawPileCount}</span></div><div className={`unomgb-x-center-stack ${state.direction === 1 ? "direction-clockwise" : "direction-counterclockwise"}`}><div className="unomgb-x-turn-direction-orbit" aria-hidden="true"><span /><span /><span /><span /></div><CardFace card={state.topCard} display /><div className="unomgb-x-state-pills hidden"><span className={`pill ${state.activeColor?.toLowerCase()}`}>Active: {state.activeColor ?? "Choose"}</span><span>{isMyTurn ? "Your turn" : `${turnPlayer?.displayName}'s turn`}</span></div></div><aside className="unomgb-x-log-panel"><h2>Logs</h2><ul>{logs.map((log, index) => <li key={`${log}-${index}`}>{log}</li>)}</ul></aside></section>
+      <section className="unomgb-x-opponents">{opponents.map((player) => <article data-player-id={player.id} className={`opponent ${player.id === state.currentPlayerId ? "active" : ""}`} key={player.id}><div className="opponent-avatar"><strong>{Array.from(player.displayName)[0]?.toUpperCase()}</strong></div><div className="opponent-meta"><strong>{player.displayName}</strong><small><span className="opponent-online-dot" />{player.id === state.currentPlayerId ? "Playing" : player.connected ? "Online" : "Reconnecting"}</small></div><div className="opponent-count"><span>{player.cardCount}</span><small>CARDS</small></div></article>)}</section>
+      <section className="unomgb-x-board"><div className="unomgb-x-pile-wrap"><button className="unomgb-x-draw-pile" type="button" disabled={!isMyTurn || busy || state.phase !== "AWAITING_PLAY" || Boolean(state.drawnCardId)} onClick={() => void act("draw-card")} aria-label="Draw card" /><span className="unomgb-x-pile-label">DRAW CARDS · {state.drawPileCount}</span></div><div className={`unomgb-x-center-stack ${state.direction === 1 ? "direction-clockwise" : "direction-counterclockwise"}`}><div className="unomgb-x-turn-direction-orbit" aria-hidden="true"><span /><span /><span /><span /></div><CardFace card={state.topCard} display />{!state.topCard.color && state.activeColor && <span className={"chosen-color " + state.activeColor.toLowerCase()}>{state.activeColor}</span>}<div className="unomgb-x-state-pills hidden"><span className={`pill ${state.activeColor?.toLowerCase()}`}>Active: {state.activeColor ?? "Choose"}</span><span>{isMyTurn ? "Your turn" : `${turnPlayer?.displayName}'s turn`}</span></div></div><aside className="unomgb-x-log-panel"><h2>Logs</h2><ul>{logs.map((log, index) => <li key={`${log}-${index}`}>{log}</li>)}</ul></aside></section>
       {state.pendingWildFour?.targetPlayerId === me.id && <div className="unomgb-x-hand-status"><strong>Wild Draw Four!</strong> <button className="unomgb-x-icon-button" onClick={() => void act("accept-wild-four")}>Draw 4</button> <button className="unomgb-x-danger-button" onClick={() => void act("challenge-wild-four")}>Challenge</button></div>}
-      <section className={`unomgb-x-hand-zone ${isMyTurn ? "active-turn" : ""}`}><div className="unomgb-x-panel-heading"><h2>You <span>{me.displayName}</span></h2><div className="unomgb-x-hand-heading-actions"><span>{me.cardCount} cards</span>{state.drawnCardId && <button className="unomgb-x-icon-button unomgb-x-pass-button" onClick={() => void act("end-turn")}>Pass</button>}<button className="unomgb-x-icon-button unomgb-x-hand-view-toggle" type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? "Fit" : "Grid"}</button></div></div><p className="unomgb-x-hand-status">{state.pendingDrawAmount > 0 && isMyTurn ? `Stack a +2 or draw ${state.pendingDrawAmount}.` : isMyTurn ? "Choose a matching card or draw from the pile." : state.rules.jumpIn ? `Waiting for ${turnPlayer?.displayName ?? "the next player"} — jump in with an identical card.` : `Waiting for ${turnPlayer?.displayName ?? "the next player"}.`}</p><div className={`hand ${grid ? "hand-grid" : "hand-fit"}`} style={{ "--hand-card-count": Math.max(me.hand?.length ?? 0, 1) } as CSSProperties}>{me.hand?.map((card) => <button className={`card ${cardColor(card)} hand-card ${isPlayable(card) ? "playable" : "disabled-card"}`} key={card.id} onClick={() => selectCard(card)} disabled={!isPlayable(card) || busy}><CardContents card={card} /></button>)}</div></section>
+      <section className={`unomgb-x-hand-zone ${isMyTurn ? "active-turn" : ""}`}><div className="unomgb-x-panel-heading"><h2>You <span>{me.displayName}</span></h2><div className="unomgb-x-hand-heading-actions"><span>{me.cardCount} cards</span>{state.drawnCardId && <button className="unomgb-x-icon-button unomgb-x-pass-button" onClick={() => void act("end-turn")}>Pass</button>}<button className="unomgb-x-icon-button unomgb-x-hand-view-toggle" type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? "Fit" : "Grid"}</button></div></div><p className="unomgb-x-hand-status">{state.pendingDrawAmount > 0 && isMyTurn ? `Stack a +2 or draw ${state.pendingDrawAmount}.` : isMyTurn ? "Choose a matching card or draw from the pile." : state.rules.jumpIn ? `Waiting for ${turnPlayer?.displayName ?? "the next player"} — jump in with an identical card.` : `Waiting for ${turnPlayer?.displayName ?? "the next player"}.`}</p><div className={`hand ${grid ? "hand-grid" : "hand-fit"}`} style={{ "--hand-card-count": Math.max(me.hand?.length ?? 0, 1) } as CSSProperties}>{me.hand?.map((card) => <button className={`card ${cardColor(card)} hand-card ${isPlayable(card) ? "playable" : "disabled-card"}`} key={card.id} onClick={event => { origin.current = { id: card.id, rect: event.currentTarget.getBoundingClientRect() }; selectCard(card); }} disabled={!isPlayable(card) || busy}><CardContents card={card} /></button>)}</div></section>
     </div>
     {error && <div className="unomgb-x-inline-error" role="alert">{error}</div>}
     {notice && <div className="unomgb-x-event-toast" role="status">{notice}</div>}
@@ -76,11 +137,16 @@ export function GamePage() {
     const actorId = typeof payload.playerId === "string" ? payload.playerId : "";
     const actorName = state?.players.find((player) => player.id === actorId)?.displayName ?? "Player";
     const actor = actorId === me?.id ? document.querySelector(".unomgb-x-hand-zone") : document.querySelector(`[data-player-id="${actorId}"]`);
-    if (type === "PLAY_CARD" || type === "ROUND_FINISHED") {
+    if (type === "ROUND_FINISHED" && typeof payload.actionType === "string") type = payload.actionType.toUpperCase().replaceAll("-", "_");
+    if (type === "PLAY_CARD") {
       const card = payload.topCard as Partial<Card> | undefined;
-      playGameSound(soundForCard(card));
-      animateCardTransfer(actor, document.querySelector(".display-card"), card);
-      window.setTimeout(() => animateCardImpact(card), 310);
+      const source = actorId === me?.id && origin.current?.id === card?.id ? origin.current?.rect : undefined;
+      animateCardTransfer(actor, document.querySelector(".display-card"), card, 1, source);
+      window.setTimeout(() => {
+        if (!actor?.isConnected) return;
+        playGameSound(soundForCard(card));
+        animateCardImpact(card, String(payload.activeColor), payload.direction === -1);
+      }, 280);
       animateDrawResults(payload);
       if (card?.kind && card.kind !== "NUMBER") gameVibrate([35, 25, 65]);
     } else if (type === "DRAW_CARD") {
@@ -91,7 +157,7 @@ export function GamePage() {
     } else if (type === "CATCH_UNO") {
       playGameSound("catch"); animateGameCall("CATCH!"); animateDrawResults(payload); gameVibrate([100, 40, 100]); showNotice(`${actorName} caught UNO!`);
     } else if (type === "ACCEPT_WILD_FOUR" || type === "CHALLENGE_WILD_FOUR") {
-      playGameSound("wild-four"); animateCardImpact({ kind: "WILD_DRAW_FOUR" }); animateDrawResults(payload); gameVibrate([45, 30, 45]); showNotice(type === "CHALLENGE_WILD_FOUR" ? "Wild +4 challenged!" : "Draw four!");
+      playGameSound("wild-four"); animateDrawResults(payload); gameVibrate([45, 30, 45]); showNotice(type === "CHALLENGE_WILD_FOUR" ? "Wild +4 challenged!" : "Draw four!");
     }
   }
 
@@ -112,8 +178,8 @@ export function GamePage() {
         : document.querySelector(`[data-player-id="${draw.playerId}"]`);
       window.setTimeout(() => {
         animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), target, null, count);
-        animatePenaltyTarget(target, count);
-      }, 360 + drawIndex * 120);
+        if (count > 1) animatePenaltyTarget(target, count);
+      }, (fallbackTarget ? 0 : 340) + drawIndex * 120);
     });
   }
 
@@ -125,5 +191,3 @@ function CardFace({ card, display = false }: { card: Card; display?: boolean }) 
 function CardContents({ card }: { card: Card }) { const label = cardLabel(card); const long = label.length > 3 ? "long-label" : "short-label"; return <><span className="card-corner card-corner-top">{label}</span><strong className={long}>{label}</strong><span className="card-corner card-corner-bottom">{label}</span></>; }
 function cardLabel(card: Card) { if (card.kind === "NUMBER") return String(card.value); if (card.kind === "DRAW_TWO") return "+2"; if (card.kind === "WILD_DRAW_FOUR") return "+4"; if (card.kind === "REVERSE") return "Reverse"; if (card.kind === "SKIP") return "Skip"; return "Wild"; }
 function cardColor(card: Card) { return (card.color ?? "wild").toLowerCase(); }
-function actionLabel(action: string) { return action.split("-").map((word) => word[0]?.toUpperCase() + word.slice(1)).join(" "); }
-function eventLabel(event: { type: string; payload: Record<string, unknown> }) { const source = typeof event.payload.playerId === "string" ? "Player" : "Game"; return `${source}: ${event.type.toLowerCase().replaceAll("_", " ")}`; }

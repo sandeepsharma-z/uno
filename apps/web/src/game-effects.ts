@@ -26,7 +26,7 @@ const patterns: Record<GameSound, Array<[number, number, number, OscillatorType]
 };
 
 function audio(): AudioContext | null {
-  if (!enabled) return null;
+  if (!enabled || !window.AudioContext) return null;
   context ??= new AudioContext();
   return context;
 }
@@ -48,11 +48,18 @@ export function playGameSound(effect: GameSound): void {
   const ctx = audio();
   if (!ctx || ctx.state !== "running") return;
   const now = ctx.currentTime;
+  if (effect === "card" || effect === "draw") {
+    paper(ctx, effect === "draw");
+    return;
+  }
   for (const [frequency, duration, delay, type] of patterns[effect]) {
     const oscillator = ctx.createOscillator();
     const gain = ctx.createGain();
-    oscillator.type = type;
+    oscillator.type = type === "square" || type === "sawtooth" ? "triangle" : type;
     oscillator.frequency.setValueAtTime(frequency, now + delay);
+    if (effect === "reverse" || effect === "skip") {
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * (effect === "skip" ? .45 : 1.65), now + delay + duration);
+    }
     gain.gain.setValueAtTime(0.0001, now + delay);
     gain.gain.exponentialRampToValueAtTime(effect === "win" ? .075 : .045, now + delay + .012);
     gain.gain.exponentialRampToValueAtTime(.0001, now + delay + duration);
@@ -60,6 +67,34 @@ export function playGameSound(effect: GameSound): void {
     oscillator.start(now + delay);
     oscillator.stop(now + delay + duration + .03);
   }
+}
+
+// A filtered paper scrape followed by a low, short table tap.
+function paper(ctx: AudioContext, slide: boolean) {
+  const duration = slide ? .14 : .08;
+  const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+  const samples = noise.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / samples.length;
+    samples[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) * (slide ? .15 : .24);
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = noise;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = slide ? 4100 : 2400;
+  filter.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + duration);
+  source.connect(filter).connect(ctx.destination);
+  source.start();
+  const tap = ctx.createOscillator();
+  const volume = ctx.createGain();
+  tap.frequency.value = 245;
+  tap.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + .07);
+  volume.gain.value = slide ? .025 : .11;
+  volume.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .08);
+  tap.connect(volume).connect(ctx.destination);
+  tap.start();
+  tap.stop(ctx.currentTime + .09);
 }
 
 export function soundForCard(card?: Partial<Card> | null): GameSound {
@@ -71,15 +106,18 @@ export function soundForCard(card?: Partial<Card> | null): GameSound {
   return "card";
 }
 
-export function animateCardTransfer(from: Element | null, to: Element | null, card?: Partial<Card> | null, count = 1): void {
+export function animateCardTransfer(from: Element | null, to: Element | null, card?: Partial<Card> | null, count = 1, origin?: DOMRect): void {
   if (!from || !to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const source = from.getBoundingClientRect();
+  const source = origin ?? from.getBoundingClientRect();
   const target = to.getBoundingClientRect();
   if (!source.width || !target.width) return;
-  for (let index = 0; index < Math.min(count, 6); index += 1) {
+  for (let index = 0; index < count; index += 1) {
     window.setTimeout(() => {
+      if (!to.isConnected) return;
+      if (card || index > 0) playGameSound("draw");
       const flying = document.createElement("div");
-      flying.className = `game-flying-card ${(card?.color ?? "back").toLowerCase()}`;
+      flying.className = `game-flying-card ${(card?.color ?? (card ? "wild" : "back")).toLowerCase()}`;
+      flying.setAttribute("aria-hidden", "true");
       flying.textContent = cardLabel(card);
       flying.style.left = `${source.left + source.width / 2 - 26}px`;
       flying.style.top = `${source.top + source.height / 2 - 39}px`;
@@ -87,28 +125,36 @@ export function animateCardTransfer(from: Element | null, to: Element | null, ca
       const dx = target.left + target.width / 2 - (source.left + source.width / 2);
       const dy = target.top + target.height / 2 - (source.top + source.height / 2);
       flying.animate([
-        { transform: "translate3d(0,0,0) scale(.75) rotate(-10deg)", opacity: .2 },
+        { transform: "translate3d(0,0,0) scale(.95) rotate(-10deg)", opacity: .9 },
         { transform: `translate3d(${dx * .48}px,${dy * .48 - 55}px,0) scale(1.12) rotate(5deg)`, opacity: 1, offset: .48 },
-        { transform: `translate3d(${dx}px,${dy}px,0) scale(.82) rotate(12deg)`, opacity: .05 },
-      ], { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.finally(() => flying.remove());
-    }, index * 90);
+        { transform: `translate3d(${dx}px,${dy}px,0) scale(${card ? target.width / 52 : .62}) rotate(-3deg)`, opacity: .8 },
+      ], { duration: 300, easing: "cubic-bezier(.28,.55,.45,1)" }).finished.finally(() => flying.remove());
+    }, index * Math.min(85, 850 / count));
   }
 }
 
-export function animateCardImpact(card?: Partial<Card> | null): void {
+export function animateCardImpact(card: Partial<Card> | undefined, activeColor: string, reverse: boolean): void {
   if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const kind = (card.kind ?? "NUMBER").toLowerCase().replaceAll("_", "-");
+  const pile = document.querySelector(".display-card");
+  if (!pile) return;
+  const rect = pile.getBoundingClientRect();
+  pile.animate([{ scale: "1.12" }, { scale: ".96" }, { scale: "1" }], { duration: 230 });
   const impact = document.createElement("div");
   impact.className = `game-card-impact game-card-impact--${kind} ${(card.color ?? "wild").toLowerCase()}`;
+  impact.style.left = rect.left + rect.width / 2 + "px";
+  impact.style.top = rect.top + rect.height / 2 + "px";
+  impact.style.setProperty("--spin", reverse ? "-310deg" : "310deg");
+  impact.style.setProperty("--accent", "var(--ink-" + activeColor.toLowerCase() + ", white)");
   impact.setAttribute("aria-hidden", "true");
   const burst = document.createElement("span");
   burst.className = "game-card-impact__burst";
   const label = document.createElement("strong");
   label.textContent = impactLabel(card);
-  impact.append(burst, label);
+  impact.append(burst);
+  if (card.kind !== "NUMBER") impact.append(label);
   document.body.appendChild(impact);
-  document.documentElement.dataset.lastCardEffect = kind;
-  window.setTimeout(() => impact.remove(), 1250);
+  window.setTimeout(() => impact.remove(), 750);
 }
 
 export function animateGameCall(label: "UNO!" | "CATCH!"): void {
