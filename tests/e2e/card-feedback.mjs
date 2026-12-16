@@ -31,6 +31,10 @@ try {
     await page.locator(".hand-card").first().waitFor();
     assert.equal(await page.locator(".hand-card").last().isDisabled(), true);
     await page.locator(".unomgb-x-hand-view-toggle").click();
+    const turn = page.locator(".unomgb-x-turn-summary");
+    assert.equal(await turn.getAttribute("data-turn"), "mine");
+    assert.equal(await turn.locator("strong").textContent(), "Asha");
+    assert.equal(await turn.evaluate(el => getComputedStyle(el, "::before").animationName), "turn-orbit");
     for (const card of cards) {
       for (let i = 0; !pending && i < 100; i++) await page.waitForTimeout(25);
       assert.ok(pending);
@@ -38,11 +42,19 @@ try {
       pending = undefined;
       state.topCard = card;
       state.version++;
+      state.currentPlayerId = state.version % 2 ? "a" : "b";
       const payload = { playerId: "b", topCard: card, activeColor: "RED", direction: -1 };
       if (card.kind === "DRAW_TWO") payload.draws = [{ playerId: "a", count: 2 }];
       await route.fulfill({ json: { snapshot, events: [{ type: "PLAY_CARD", eventId: String(state.version), payload }] } });
       const impact = page.locator(".game-card-impact--" + card.kind.toLowerCase().replaceAll("_", "-"));
       await impact.waitFor({ state: "attached", timeout: 3000 });
+      const mine = state.currentPlayerId === "a";
+      assert.equal(await turn.getAttribute("data-turn"), mine ? "mine" : "other");
+      assert.equal(await turn.locator("strong").textContent(), mine ? "Asha" : "Ravi");
+      assert.equal(await page.locator(".opponent.active").count(), mine ? 0 : 1);
+      if (state.version === 2 || state.version === 3) {
+        await page.screenshot({ path: `test-output/turn-${width}-${state.version}.png`, clip: { x: 0, y: 0, width, height: 220 } });
+      }
       assert.ok(await page.locator(".unomgb-x-log-panel li").first().textContent().then(s => s.includes("Ravi")));
       if (!card.color) assert.equal(await page.locator(".chosen-color").textContent(), "RED");
       if (card.kind === "DRAW_TWO") await page.locator(".game-flying-card.back").nth(1).waitFor({ timeout: 1500 });
