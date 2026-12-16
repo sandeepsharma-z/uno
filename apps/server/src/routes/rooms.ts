@@ -90,24 +90,20 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
       const locked = rooms[0];
       if (!locked) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room code was not found.");
 
-      const room = await tx.room.findUnique({ where: { id: locked.id } });
+      const room = await tx.room.findUnique({
+        where: { id: locked.id },
+        include: { players: { orderBy: { seatIndex: "asc" } } },
+      });
       if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room code was not found.");
       if (room.status !== RoomStatus.WAITING) {
         throw new ApiProblem(409, "ROOM_STARTED", "This room has already started.");
       }
 
-      const existingMembership = await tx.roomPlayer.findUnique({
-        where: { roomId_sessionId: { roomId: room.id, sessionId } },
-      });
+      const existingMembership = room.players.find((player) => player.sessionId === sessionId);
+      const players = room.players.filter((player) => activeStatuses.includes(player.status));
       if (existingMembership && activeStatuses.includes(existingMembership.status)) {
-        const players = await tx.roomPlayer.findMany({ where: { roomId: room.id, status: { in: activeStatuses } } });
         return { room, players, playerId: existingMembership.id };
       }
-
-      const players = await tx.roomPlayer.findMany({
-        where: { roomId: room.id, status: { in: activeStatuses } },
-        orderBy: { seatIndex: "asc" },
-      });
       if (players.length >= room.maxPlayers) throw new ApiProblem(409, "ROOM_FULL", "This room is full.");
 
       const normalizedName = normalizeDisplayName(input.playerName);
@@ -209,26 +205,25 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
     { preHandler: guard },
     async (request) => {
       const sessionId = request.sessionContext!.session.id;
-      const room = await db.room.findUnique({ where: { id: request.params.roomId } });
-      if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
-      if (room.status !== "WAITING") throw new ApiProblem(409, "ROOM_STARTED", "The match has already started.");
       const player = await db.roomPlayer.findUnique({
-        where: { roomId_sessionId: { roomId: room.id, sessionId } },
+        where: { roomId_sessionId: { roomId: request.params.roomId, sessionId } },
+        include: { room: true },
       });
       if (!player || !activeStatuses.includes(player.status)) {
         throw new ApiProblem(404, "ROOM_NOT_FOUND", "You are not an active room member.");
       }
+      if (player.room.status !== "WAITING") throw new ApiProblem(409, "ROOM_STARTED", "The match has already started.");
       const status = player.isHost ? "JOINED" : player.status === "READY" ? "JOINED" : "READY";
-      const updated = await db.roomPlayer.update({ where: { id: player.id }, data: { status } });
-      await db.gameEvent.create({
-        data: {
-          roomId: room.id,
-          stateVersion: BigInt(room.settingsVersion),
+      const [updated] = await db.$transaction([
+        db.roomPlayer.update({ where: { id: player.id }, data: { status } }),
+        db.gameEvent.create({ data: {
+          roomId: player.room.id,
+          stateVersion: BigInt(player.room.settingsVersion),
           eventType: "PLAYER_READY_CHANGED",
           publicPayloadJson: { playerId: player.id, status },
           actorRoomPlayerId: player.id,
-        },
-      });
+        } }),
+      ]);
       return { player: { id: updated.id, status: updated.status } };
     },
   );
