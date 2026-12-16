@@ -4,18 +4,19 @@ export const roomCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z2-9]{6}$/, "Room code must contain six letters or digits.");
+  .regex(/^[A-Z2-9]{6}$/, "Enter the 6-character room code using A–Z and 2–9.");
 
 export const displayNameSchema = z
   .string()
   .trim()
-  .min(2)
-  .max(24)
-  .regex(/^[\p{L}\p{N} ._'-]+$/u, "Display name contains unsupported characters.");
+  .min(1, "Enter your name.")
+  .min(2, "Use at least 2 characters for your name.")
+  .max(24, "Keep your name within 24 characters.")
+  .regex(/^[\p{L}\p{N} ._'-]+$/u, "Use letters, numbers, spaces, dots, underscores, apostrophes or hyphens.");
 
 export const createRoomSchema = z.object({
   playerName: displayNameSchema,
-  roomName: z.string().trim().min(2).max(32),
+  roomName: z.string().trim().min(1, "Enter a room name.").min(2, "Use at least 2 characters for the room name.").max(32, "Keep the room name within 32 characters."),
   maxPlayers: z.number().int().min(2).max(10).default(4),
   startingHandSize: z.union([z.literal(5), z.literal(7), z.literal(10)]).default(7),
   gameMode: z.enum(["QUICK", "CHAMPIONSHIP"]).default("QUICK"),

@@ -5,6 +5,8 @@
 @import url('/css/style.css');
 
 #root { min-height: 100%; }
+.lobby-card .field-error { display: block; margin-top: 6px; color: #ffb7b7; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.lobby-card .input-wrap:has([aria-invalid="true"]) { border-color: #ff818d; }
 .lobby-nxt2-page { background: #080d25 url('/images/hero-new.webp') center / cover fixed no-repeat; }
 button:disabled { cursor: not-allowed; }
 .offline-banner { position: fixed; z-index: 9999; top: 8px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); padding: 9px 14px; border-radius: 12px; color: #2a2100; background: #ffe27a; text-align: center; font-size: 12px; font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.2); }

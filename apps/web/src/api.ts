@@ -1,6 +1,6 @@
 import type { GameSnapshot, RoomEvent, RoomSnapshot } from "./types";
 
-interface ApiFailure { message?: string; error?: { message?: string; code?: string } }
+interface ApiFailure { error?: { message?: string; code?: string } }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -8,8 +8,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     credentials: "include",
     headers: { "content-type": "application/json", ...init.headers },
   });
-  const body = await response.json().catch(() => ({})) as T & ApiFailure;
-  if (!response.ok) throw new Error(body.error?.message ?? body.message ?? `Request failed (${response.status}).`);
+  const body = await response.json().catch(() => null) as (T & ApiFailure) | null;
+  if (!response.ok || !body) {
+    const message = body?.error?.message;
+    if (typeof message === "string" && message.length <= 240 && !/^\s*[[{]/.test(message)) throw new Error(message);
+    throw new Error(response.status === 400 ? "Check the details and try again." : "Couldn’t complete the request. Please try again.");
+  }
   return body;
 }
 

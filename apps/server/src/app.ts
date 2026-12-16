@@ -40,23 +40,13 @@ export async function buildApp(config: AppConfig, options: { apiNotFoundHandler?
       throw new ApiProblem(403, "VALIDATION_ERROR", "Request origin is not allowed.");
     }
   });
-  await app.register(healthRoutes);
-  await app.register(sessionRoutes, config);
-  await app.register(roomRoutes, config);
-  await app.register(gameRoutes, config);
-
-  if (options.apiNotFoundHandler !== false) {
-    app.setNotFoundHandler(async (request, reply) => {
-      return reply.code(404).send(errorBody("ROOM_NOT_FOUND", "Route was not found.", request.id, false));
-    });
-  }
-
   app.setErrorHandler(async (error, request, reply) => {
     if (error instanceof ZodError) {
-      return reply.code(400).send({
-        ...errorBody("VALIDATION_ERROR", "Request validation failed.", request.id, true),
-        issues: error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
-      });
+      const first = error.issues[0];
+      const field = first?.path[0];
+      const message = first && first.code !== "invalid_type" && ["playerName", "roomName", "roomCode"].includes(String(field))
+        ? first.message : "Check the details and try again.";
+      return reply.code(400).send(errorBody("VALIDATION_ERROR", message, request.id, true));
     }
     if (error instanceof ApiProblem) {
       return reply.code(error.statusCode).send(
@@ -79,6 +69,17 @@ export async function buildApp(config: AppConfig, options: { apiNotFoundHandler?
     request.log.error({ err: error }, "Unhandled request error");
     return reply.code(500).send(errorBody("INTERNAL_ERROR", "Unexpected server error.", request.id, false));
   });
+
+  await app.register(healthRoutes);
+  await app.register(sessionRoutes, config);
+  await app.register(roomRoutes, config);
+  await app.register(gameRoutes, config);
+
+  if (options.apiNotFoundHandler !== false) {
+    app.setNotFoundHandler(async (request, reply) => {
+      return reply.code(404).send(errorBody("ROOM_NOT_FOUND", "Route was not found.", request.id, false));
+    });
+  }
 
   return app;
 }
