@@ -36,6 +36,7 @@ Started on 14 December 2026.
 - [x] Add score-to-target Championship rounds and rematch lifecycle.
 - [x] Implement stacking, Seven-Zero, Jump-In and server-authoritative turn timers.
 - [x] Add reconnect presence detection while preserving session-based match recovery.
+- [x] Add event-driven game audio, turn cues, power-card effects, UNO/catch alerts, card-flight motion and winner celebration.
 - [ ] Run real multi-device Hostinger staging and production verification.
 
 Local MySQL migration, API integration and independent-browser E2E verification

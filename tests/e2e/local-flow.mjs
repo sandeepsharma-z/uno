@@ -9,6 +9,22 @@ const browser = await chromium.launch({
 
 const hostContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+for (const context of [hostContext, guestContext]) {
+  await context.addInitScript(() => {
+    window.__unoSoundCount = 0;
+    window.__unoAnimationCount = 0;
+    const createOscillator = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function (...args) {
+      window.__unoSoundCount += 1;
+      return createOscillator.apply(this, args);
+    };
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      window.__unoAnimationCount += 1;
+      return animate.apply(this, args);
+    };
+  });
+}
 const host = await hostContext.newPage();
 const guest = await guestContext.newPage();
 
@@ -62,9 +78,16 @@ try {
     else throw new Error("No player could perform the opening action.");
   }
 
+  await host.waitForTimeout(1_200);
+  const hostEffects = await host.evaluate(() => ({ sounds: window.__unoSoundCount ?? 0, animations: window.__unoAnimationCount ?? 0 }));
+  const guestEffects = await guest.evaluate(() => ({ sounds: window.__unoSoundCount ?? 0, animations: window.__unoAnimationCount ?? 0 }));
+  if (hostEffects.sounds + guestEffects.sounds === 0 || hostEffects.animations + guestEffects.animations === 0) {
+    throw new Error(`Expected game audio and motion effects; host=${JSON.stringify(hostEffects)}, guest=${JSON.stringify(guestEffects)}.`);
+  }
+
   await host.screenshot({ path: "test-output/e2e-game-desktop.png", fullPage: true });
   await guest.screenshot({ path: "test-output/e2e-game-mobile.png", fullPage: true });
-  console.log(JSON.stringify({ roomCode, hostCards, guestCards, result: "passed" }));
+  console.log(JSON.stringify({ roomCode, hostCards, guestCards, hostEffects, guestEffects, result: "passed" }));
 } finally {
   await hostContext.close();
   await guestContext.close();

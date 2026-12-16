@@ -4,6 +4,7 @@ import { ensureSession } from "./api";
 import { GamePage } from "./pages/GamePage";
 import { HomePage } from "./pages/HomePage";
 import { LobbyPage } from "./pages/LobbyPage";
+import { unlockGameAudio } from "./game-effects";
 
 export function App() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -13,6 +14,13 @@ export function App() {
     ensureSession()
       .then(() => setStatus("ready"))
       .catch(() => { setBackendError(true); setStatus("ready"); });
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => void unlockGameAudio();
+    document.addEventListener("pointerdown", unlock, { once: true });
+    document.addEventListener("keydown", unlock, { once: true });
+    return () => { document.removeEventListener("pointerdown", unlock); document.removeEventListener("keydown", unlock); };
   }, []);
 
   if (status === "loading") return <div className="boot-screen"><div className="brand-mark">UNO <b>BASH</b></div><span>Preparing the table…</span></div>;
