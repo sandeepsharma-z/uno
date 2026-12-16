@@ -42,15 +42,20 @@ try {
   await guest.locator(".mode-switch .mode").nth(1).click();
   await guest.getByLabel("PLAYER NAME").fill("E2E Guest");
   await guest.getByLabel("ROOM CODE").fill(roomCode);
+  const joinStartedAt = Date.now();
   await guest.locator("form .submit-btn").click();
   await guest.waitForURL(new RegExp(`/lobby/${roomCode}$`));
-  await guest.getByRole("button", { name: "I'm ready" }).click();
-
   await host.getByText("E2E Guest").waitFor({ state: "visible" });
-  await host.screenshot({ path: "test-output/e2e-lobby-desktop.png", fullPage: true });
-  await guest.screenshot({ path: "test-output/e2e-lobby-mobile.png", fullPage: true });
+  const joinLatencyMs = Date.now() - joinStartedAt;
+  const readyStartedAt = Date.now();
+  await guest.getByRole("button", { name: "I'm ready" }).click();
   const startButton = host.locator(".lobby-nxt2-start-btn");
   await startButton.waitFor({ state: "visible" });
+  await host.getByRole("button", { name: "Start Game" }).waitFor({ state: "visible" });
+  const readyLatencyMs = Date.now() - readyStartedAt;
+
+  await host.screenshot({ path: "test-output/e2e-lobby-desktop.png", fullPage: true });
+  await guest.screenshot({ path: "test-output/e2e-lobby-mobile.png", fullPage: true });
   await startButton.click();
   await host.waitForURL(/\/game\/[0-9a-f-]{36}$/);
   await guest.waitForURL(/\/game\/[0-9a-f-]{36}$/, { timeout: 10_000 });
@@ -66,17 +71,42 @@ try {
 
   const hostDraw = host.locator(".unomgb-x-draw-pile:not([disabled])");
   const guestDraw = guest.locator(".unomgb-x-draw-pile:not([disabled])");
+  let observer;
+  let previousObserverLog = "";
+  let actionStartedAt = 0;
   if (await hostDraw.count()) {
+    observer = guest;
+    previousObserverLog = await guest.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
+    actionStartedAt = Date.now();
     await hostDraw.click();
   } else if (await guestDraw.count()) {
+    observer = host;
+    previousObserverLog = await host.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
+    actionStartedAt = Date.now();
     await guestDraw.click();
   } else {
     const openingColor = host.locator(".unomgb-x-modal-backdrop .color-choice").first();
     const guestOpeningColor = guest.locator(".unomgb-x-modal-backdrop .color-choice").first();
-    if (await openingColor.count()) await openingColor.click();
-    else if (await guestOpeningColor.count()) await guestOpeningColor.click();
+    if (await openingColor.count()) {
+      observer = guest;
+      previousObserverLog = await guest.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
+      actionStartedAt = Date.now();
+      await openingColor.click();
+    }
+    else if (await guestOpeningColor.count()) {
+      observer = host;
+      previousObserverLog = await host.locator(".unomgb-x-log-panel li").first().textContent() ?? "";
+      actionStartedAt = Date.now();
+      await guestOpeningColor.click();
+    }
     else throw new Error("No player could perform the opening action.");
   }
+
+  await observer.waitForFunction((previous) => {
+    const current = document.querySelector(".unomgb-x-log-panel li")?.textContent ?? "";
+    return current.length > 0 && current !== previous;
+  }, previousObserverLog, { timeout: 4_000 });
+  const syncLatencyMs = Date.now() - actionStartedAt;
 
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const animationTotal = await host.evaluate(() => window.__unoAnimationCount ?? 0) + await guest.evaluate(() => window.__unoAnimationCount ?? 0);
@@ -91,7 +121,7 @@ try {
 
   await host.screenshot({ path: "test-output/e2e-game-desktop.png", fullPage: true });
   await guest.screenshot({ path: "test-output/e2e-game-mobile.png", fullPage: true });
-  console.log(JSON.stringify({ roomCode, hostCards, guestCards, hostEffects, guestEffects, result: "passed" }));
+  console.log(JSON.stringify({ roomCode, joinLatencyMs, readyLatencyMs, hostCards, guestCards, syncLatencyMs, hostEffects, guestEffects, result: "passed" }));
 } finally {
   await hostContext.close();
   await guestContext.close();

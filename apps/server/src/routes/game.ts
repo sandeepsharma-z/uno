@@ -357,9 +357,16 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
       let events = await fetchEvents(request.params.roomId, after);
 
       while (events.length === 0 && Date.now() < deadline && !request.raw.aborted) {
-        await delay(Math.min(800, Math.max(deadline - Date.now(), 0)));
+        await delay(Math.min(180, Math.max(deadline - Date.now(), 0)));
         if (membership.room.turnTimeoutSeconds) await resolveExpiredTurn({ roomId: request.params.roomId });
         events = await fetchEvents(request.params.roomId, after);
+      }
+
+      const latestMatchId = [...events].reverse().find((event) => event.matchId)?.matchId;
+      let snapshot: ReturnType<typeof stateResponse> | undefined;
+      if (latestMatchId) {
+        const context = await findMatchContext(latestMatchId, request.sessionContext!.session.id, config.RECONNECT_GRACE_SECONDS);
+        snapshot = stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence);
       }
 
       return {
@@ -371,6 +378,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
           occurredAt: event.createdAt.toISOString(),
           payload: event.publicPayloadJson,
         })),
+        ...(snapshot === undefined ? {} : { snapshot }),
       };
     },
   );
@@ -409,17 +417,17 @@ function applyAction(
 async function findMatchContext(matchId: string, sessionId: string, reconnectGraceSeconds: number) {
   const match = await db.match.findUnique({ where: { id: matchId } });
   if (!match) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Match was not found.");
-  const player = await db.roomPlayer.findUnique({
-    where: { roomId_sessionId: { roomId: match.roomId, sessionId } },
-  });
+  const [player, round, roster, room] = await Promise.all([
+    db.roomPlayer.findUnique({ where: { roomId_sessionId: { roomId: match.roomId, sessionId } } }),
+    db.round.findFirst({ where: { matchId }, orderBy: { roundNumber: "desc" } }),
+    db.roomPlayer.findMany({
+      where: { roomId: match.roomId },
+      select: { id: true, displayName: true, session: { select: { lastSeenAt: true } } },
+    }),
+    db.room.findUnique({ where: { id: match.roomId } }),
+  ]);
   if (!player) throw new ApiProblem(404, "ROOM_NOT_FOUND", "You are not a match member.");
-  const round = await db.round.findFirst({ where: { matchId }, orderBy: { roundNumber: "desc" } });
   if (!round) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Round was not found.");
-  const roster = await db.roomPlayer.findMany({
-    where: { roomId: match.roomId },
-    select: { id: true, displayName: true, session: { select: { lastSeenAt: true } } },
-  });
-  const room = await db.room.findUnique({ where: { id: match.roomId } });
   if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
   return {
     match,

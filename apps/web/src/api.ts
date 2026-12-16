@@ -98,12 +98,12 @@ export async function waitForEvents(
   roomId: string,
   after = "0",
   signal?: AbortSignal,
-): Promise<{ cursor: string; events: RoomEvent[] }> {
+): Promise<{ cursor: string; events: RoomEvent[]; snapshot?: GameSnapshot }> {
   const response = await fetch(`/api/v1/rooms/${roomId}/events?after=${after}&timeout=20`, {
     credentials: "include",
     signal,
   });
   if (!response.ok) throw new Error("Realtime connection interrupted.");
-  const body = await response.json() as { events: RoomEvent[] };
-  return { cursor: body.events.at(-1)?.eventId ?? after, events: body.events };
+  const body = await response.json() as { events: RoomEvent[]; snapshot?: GameSnapshot };
+  return { cursor: body.events.at(-1)?.eventId ?? after, events: body.events, snapshot: body.snapshot };
 }

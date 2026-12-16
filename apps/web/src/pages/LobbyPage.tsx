@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { getRoom, leaveRoom, removePlayer, startMatch, toggleReady } from "../api";
-import type { RoomSnapshot } from "../types";
+import { getRoom, leaveRoom, removePlayer, startMatch, toggleReady, waitForEvents } from "../api";
+import type { RoomEvent, RoomSnapshot } from "../types";
 
 export function LobbyPage() {
   const { code = "" } = useParams();
@@ -21,7 +21,30 @@ export function LobbyPage() {
     finally { refreshInFlightRef.current = false; }
   }, [code, navigate]);
 
-  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 1500); return () => window.clearInterval(timer); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!room?.id) return;
+    const controller = new AbortController();
+    let cursor = "0";
+    const listen = async () => {
+      while (!controller.signal.aborted) {
+        try {
+          const batch = await waitForEvents(room.id, cursor, controller.signal);
+          cursor = batch.cursor;
+          if (batch.events.length > 0) {
+            setRoom((current) => current ? applyLobbyEvents(current, batch.events) : current);
+            const started = batch.events.find((event) => event.type === "MATCH_STARTED" && typeof event.payload.matchId === "string");
+            if (started) { navigate(`/game/${String(started.payload.matchId)}`, { replace: true }); return; }
+            if (batch.events.some((event) => event.type === "ROOM_SETTINGS_UPDATED")) await refresh();
+          }
+        } catch {
+          if (!controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, 350));
+        }
+      }
+    };
+    void listen();
+    return () => controller.abort();
+  }, [room?.id, refresh, navigate]);
 
   if (!room) return <div className="boot-screen"><span className="brand-name">Uno Bash</span><span>{error || "Opening the lobby…"}</span></div>;
   const me = room.players.find((player) => player.id === room.viewerPlayerId)!;
@@ -48,4 +71,29 @@ export function LobbyPage() {
       </section>
     </div><audio ref={audioRef} src="/images/hero-song.mp3" loop preload="metadata" />
   </main>;
+}
+
+function applyLobbyEvents(room: RoomSnapshot, events: RoomEvent[]): RoomSnapshot {
+  return events.reduce<RoomSnapshot>((current, event) => {
+    if (event.type === "PLAYER_JOINED" && typeof event.payload.playerId === "string") {
+      if (current.players.some((player) => player.id === event.payload.playerId)) return current;
+      return { ...current, players: [...current.players, {
+        id: event.payload.playerId,
+        displayName: typeof event.payload.displayName === "string" ? event.payload.displayName : "Player",
+        seatIndex: typeof event.payload.seatIndex === "number" ? event.payload.seatIndex : current.players.length,
+        status: "JOINED" as const, isHost: false, score: 0,
+      }].sort((a, b) => a.seatIndex - b.seatIndex) };
+    }
+    if (event.type === "PLAYER_READY_CHANGED" && typeof event.payload.playerId === "string") {
+      const status: "READY" | "JOINED" = event.payload.status === "READY" ? "READY" : "JOINED";
+      return { ...current, players: current.players.map((player) => player.id === event.payload.playerId ? { ...player, status } : player) };
+    }
+    if ((event.type === "PLAYER_LEFT" || event.type === "PLAYER_REMOVED") && typeof event.payload.playerId === "string") {
+      return { ...current, hostPlayerId: typeof event.payload.hostPlayerId === "string" ? event.payload.hostPlayerId : current.hostPlayerId, players: current.players.filter((player) => player.id !== event.payload.playerId) };
+    }
+    if (event.type === "HOST_TRANSFERRED" && typeof event.payload.hostPlayerId === "string") {
+      return { ...current, hostPlayerId: event.payload.hostPlayerId, players: current.players.map((player) => ({ ...player, isHost: player.id === event.payload.hostPlayerId })) };
+    }
+    return current;
+  }, room);
 }
