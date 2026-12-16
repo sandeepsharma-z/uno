@@ -1,6 +1,6 @@
 import type { GameSnapshot, RoomEvent, RoomSnapshot } from "./types";
 
-interface ApiFailure { error?: { message?: string; code?: string } }
+interface ApiFailure { message?: string; error?: { message?: string; code?: string } }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -9,7 +9,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: { "content-type": "application/json", ...init.headers },
   });
   const body = await response.json().catch(() => ({})) as T & ApiFailure;
-  if (!response.ok) throw new Error(body.error?.message ?? `Request failed (${response.status}).`);
+  if (!response.ok) throw new Error(body.error?.message ?? body.message ?? `Request failed (${response.status}).`);
   return body;
 }
 
@@ -40,8 +40,10 @@ export async function getRoom(code: string): Promise<RoomSnapshot> {
   return body.room;
 }
 
-export async function toggleReady(roomId: string): Promise<void> {
-  await request(`/api/v1/rooms/${roomId}/ready`, { method: "POST", body: "{}" });
+export async function setReady(roomId: string, ready: boolean) {
+  return request<{ player: { id: string; status: "READY" | "JOINED" } }>(`/api/v1/rooms/${roomId}/ready`, {
+    method: "POST", body: JSON.stringify({ ready }),
+  });
 }
 
 export async function startMatch(roomId: string): Promise<{ matchId: string }> {

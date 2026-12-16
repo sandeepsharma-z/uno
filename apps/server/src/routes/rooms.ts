@@ -205,26 +205,31 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
     { preHandler: guard },
     async (request) => {
       const sessionId = request.sessionContext!.session.id;
-      const player = await db.roomPlayer.findUnique({
-        where: { roomId_sessionId: { roomId: request.params.roomId, sessionId } },
-        include: { room: true },
-      });
-      if (!player || !activeStatuses.includes(player.status)) {
-        throw new ApiProblem(404, "ROOM_NOT_FOUND", "You are not an active room member.");
-      }
-      if (player.room.status !== "WAITING") throw new ApiProblem(409, "ROOM_STARTED", "The match has already started.");
-      const status = player.isHost ? "JOINED" : player.status === "READY" ? "JOINED" : "READY";
-      const [updated] = await db.$transaction([
-        db.roomPlayer.update({ where: { id: player.id }, data: { status } }),
-        db.gameEvent.create({ data: {
-          roomId: player.room.id,
-          stateVersion: BigInt(player.room.settingsVersion),
-          eventType: "PLAYER_READY_CHANGED",
-          publicPayloadJson: { playerId: player.id, status },
-          actorRoomPlayerId: player.id,
-        } }),
-      ]);
-      return { player: { id: updated.id, status: updated.status } };
+      const { ready } = z.object({ ready: z.boolean().optional() }).parse(request.body ?? {});
+      const roomId = request.params.roomId;
+      return db.$transaction(async tx => {
+        // Serialize changes with Start so a late cancel cannot overwrite PLAYING.
+        const [room] = await tx.$queryRaw<Array<{ status: string; settings_version: number }>>`
+          SELECT status, settings_version FROM rooms WHERE id = ${roomId} FOR UPDATE
+        `;
+        const player = await tx.roomPlayer.findUnique({
+          where: { roomId_sessionId: { roomId, sessionId } },
+        });
+        if (!room || !player || !activeStatuses.includes(player.status)) {
+          throw new ApiProblem(404, "ROOM_NOT_FOUND", "You are not an active room member.");
+        }
+        if (room.status !== "WAITING") throw new ApiProblem(409, "ROOM_STARTED", "The match has already started.");
+        // Legacy clients sent an empty object to toggle.
+        const status = !player.isHost && (ready ?? (player.status !== "READY")) ? "READY" : "JOINED";
+        if (player.status !== status) {
+          await tx.roomPlayer.update({ where: { id: player.id }, data: { status } });
+          await tx.gameEvent.create({ data: {
+            roomId, stateVersion: BigInt(room.settings_version), eventType: "PLAYER_READY_CHANGED",
+            publicPayloadJson: { playerId: player.id, status }, actorRoomPlayerId: player.id,
+          } });
+        }
+        return { player: { id: player.id, status } };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
     },
   );
 
@@ -240,6 +245,12 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
         if (!locked[0]) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
         const room = await tx.room.findUnique({ where: { id: request.params.roomId } });
         if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
+        if (room.status === "PLAYING") {
+          const host = await tx.roomPlayer.findUnique({ where: { roomId_sessionId: { roomId: room.id, sessionId } } });
+          if (!host?.isHost) throw new ApiProblem(403, "NOT_HOST", "Only the host can start the match.");
+          const active = await tx.match.findFirst({ where: { roomId: room.id, status: "ACTIVE" } });
+          if (active) return { matchId: active.id };
+        }
         if (room.status !== "WAITING") throw new ApiProblem(409, "ROOM_STARTED", "The match has already started.");
         const players = await tx.roomPlayer.findMany({
           where: { roomId: room.id, status: { in: ["JOINED", "READY"] }, role: "PLAYER" },

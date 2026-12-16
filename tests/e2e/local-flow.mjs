@@ -45,7 +45,7 @@ try {
   const joinStartedAt = Date.now();
   await guest.locator("form .submit-btn").click();
   await guest.waitForURL(new RegExp(`/lobby/${roomCode}$`));
-  await host.getByText("E2E Guest").waitFor({ state: "visible" });
+  await host.getByText("E2E Guest", { exact: true }).waitFor({ state: "visible" });
   const joinLatencyMs = Date.now() - joinStartedAt;
   const readyStartedAt = Date.now();
   await guest.getByRole("button", { name: "I'm ready" }).click();
@@ -56,10 +56,40 @@ try {
 
   await host.screenshot({ path: "test-output/e2e-lobby-desktop.png", fullPage: true });
   await guest.screenshot({ path: "test-output/e2e-lobby-mobile.png", fullPage: true });
+  const roomId = await host.evaluate(async code => (await (await fetch("/api/v1/rooms/" + code)).json()).room.id, roomCode);
+  const startPath = "/api/v1/rooms/" + roomId + "/start";
+  const readyPath = "/api/v1/rooms/" + roomId + "/ready";
+  if (process.env.E2E_LOBBY_RACE === "1") {
+    const ready = async value => {
+      const response = await guest.request.post(baseUrl + readyPath, { data: { ready: value } });
+      if (!response.ok() || (await response.json()).player.status !== (value ? "READY" : "JOINED")) {
+        throw new Error("Ready status did not match intent");
+      }
+    };
+    await ready(true);
+    await host.route("**" + startPath, async route => {
+      await ready(false);
+      await route.continue();
+    }, { times: 1 });
+    const conflict = host.waitForResponse(response => response.url().endsWith(startPath));
+    await startButton.click();
+    if ((await conflict).status() !== 409) throw new Error("Expected a stale Start conflict");
+    await host.getByText("Waiting for E2E Guest to tap I’m Ready.").waitFor();
+    await host.waitForFunction(() => !document.querySelector(".api-error") && document.querySelector(".lobby-nxt2-start-btn")?.textContent.includes("Waiting"));
+    await guest.getByRole("button", { name: "I'm ready" }).click();
+    await host.getByRole("button", { name: "Start Game" }).waitFor();
+  }
   await startButton.click();
   await host.waitForURL(/\/game\/[0-9a-f-]{36}$/);
   await guest.waitForURL(/\/game\/[0-9a-f-]{36}$/, { timeout: 10_000 });
 
+  if (process.env.E2E_LOBBY_RACE === "1") {
+    const replay = await host.request.post(baseUrl + startPath, { data: {} });
+    if (!replay.ok() || !host.url().endsWith((await replay.json()).matchId) || guest.url() !== host.url()) {
+      throw new Error("Repeated Start did not resolve to the same match");
+    }
+    console.log("Ready retry, cancellation during Start, recovery and repeated Start passed");
+  }
   await host.locator(".unomgb-x-hand-zone").waitFor();
   await guest.locator(".unomgb-x-hand-zone").waitFor();
   const hostCards = await host.locator(".hand .hand-card").count();
