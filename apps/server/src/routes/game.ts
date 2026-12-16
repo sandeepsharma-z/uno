@@ -245,7 +245,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
             roundId: round.id,
             stateVersion: BigInt(nextState.version),
             eventType: eventTypeFor(actionType, nextState),
-            publicPayloadJson: publicEventPayload(actionType, actor.id, nextState),
+            publicPayloadJson: publicEventPayload(actionType, actor.id, currentState, nextState),
             actorRoomPlayerId: actor.id,
           },
         });
@@ -487,15 +487,23 @@ function eventTypeFor(actionType: string, state: RoundState): string {
   return actionType.replaceAll("-", "_").toUpperCase();
 }
 
-function publicEventPayload(actionType: string, playerId: string, state: RoundState): Prisma.InputJsonValue {
+function publicEventPayload(actionType: string, playerId: string, previousState: RoundState, state: RoundState): Prisma.InputJsonValue {
   const player = state.players.find((item) => item.id === playerId)!;
+  const tracksDraws = ["draw-card", "catch-uno", "accept-wild-four", "challenge-wild-four"].includes(actionType);
+  const draws = tracksDraws ? state.players.flatMap((nextPlayer) => {
+    const previousPlayer = previousState.players.find((item) => item.id === nextPlayer.id);
+    const count = Math.max(0, nextPlayer.hand.length - (previousPlayer?.hand.length ?? nextPlayer.hand.length));
+    return count > 0 ? [{ playerId: nextPlayer.id, count }] : [];
+  }) : [];
   const payload: Record<string, unknown> = {
     playerId,
     actionType,
     cardCount: player.hand.length,
     currentPlayerId: state.players[state.currentPlayerIndex]!.id,
     activeColor: state.activeColor,
+    direction: state.direction,
   };
+  if (draws.length > 0) payload.draws = draws;
   if (actionType === "play-card") payload.topCard = state.discardPile.at(-1);
   if (state.winnerId) payload.winnerId = state.winnerId;
   return toJson(payload);

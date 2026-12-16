@@ -95,6 +95,42 @@ export function animateCardTransfer(from: Element | null, to: Element | null, ca
   }
 }
 
+export function animateCardImpact(card?: Partial<Card> | null): void {
+  if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const kind = (card.kind ?? "NUMBER").toLowerCase().replaceAll("_", "-");
+  const impact = document.createElement("div");
+  impact.className = `game-card-impact game-card-impact--${kind} ${(card.color ?? "wild").toLowerCase()}`;
+  impact.setAttribute("aria-hidden", "true");
+  const burst = document.createElement("span");
+  burst.className = "game-card-impact__burst";
+  const label = document.createElement("strong");
+  label.textContent = impactLabel(card);
+  impact.append(burst, label);
+  document.body.appendChild(impact);
+  document.documentElement.dataset.lastCardEffect = kind;
+  window.setTimeout(() => impact.remove(), 1250);
+}
+
+export function animateGameCall(label: "UNO!" | "CATCH!"): void {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const call = document.createElement("div");
+  call.className = `game-call-impact ${label === "CATCH!" ? "is-catch" : "is-uno"}`;
+  call.textContent = label;
+  call.setAttribute("aria-hidden", "true");
+  document.body.appendChild(call);
+  window.setTimeout(() => call.remove(), 1050);
+}
+
+export function animatePenaltyTarget(target: Element | null, count: number): void {
+  if (!target || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  target.animate([
+    { transform: "translateX(0)", filter: "brightness(1)" },
+    { transform: "translateX(-8px)", filter: "brightness(1.5)", offset: .25 },
+    { transform: "translateX(8px)", filter: "brightness(1.2)", offset: .55 },
+    { transform: "translateX(0)", filter: "brightness(1)" },
+  ], { duration: 360 + Math.min(count, 6) * 45, easing: "ease-out" });
+}
+
 export function celebrateWinner(): void {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   for (let index = 0; index < 42; index += 1) {
@@ -120,4 +156,13 @@ function cardLabel(card?: Partial<Card> | null): string {
   if (card.kind === "REVERSE") return "↻";
   if (card.kind === "SKIP") return "⊘";
   return "W";
+}
+
+function impactLabel(card: Partial<Card>): string {
+  if (card.kind === "NUMBER") return String(card.value ?? "");
+  if (card.kind === "DRAW_TWO") return "+2";
+  if (card.kind === "WILD_DRAW_FOUR") return "+4";
+  if (card.kind === "REVERSE") return "↻";
+  if (card.kind === "SKIP") return "⊘";
+  return "WILD";
 }

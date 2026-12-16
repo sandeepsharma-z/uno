@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { gameAction, getMatch, restartMatch, waitForEvents } from "../api";
 import type { Card, CardColor, GameSnapshot } from "../types";
 import {
-  animateCardTransfer, celebrateWinner, gameSoundEnabled, gameVibrate,
+  animateCardImpact, animateCardTransfer, animateGameCall, animatePenaltyTarget,
+  celebrateWinner, gameSoundEnabled, gameVibrate,
   playGameSound, setGameSoundEnabled, soundForCard, unlockGameAudio,
 } from "../game-effects";
 
@@ -79,17 +80,41 @@ export function GamePage() {
       const card = payload.topCard as Partial<Card> | undefined;
       playGameSound(soundForCard(card));
       animateCardTransfer(actor, document.querySelector(".display-card"), card);
+      window.setTimeout(() => animateCardImpact(card), 310);
+      animateDrawResults(payload);
       if (card?.kind && card.kind !== "NUMBER") gameVibrate([35, 25, 65]);
     } else if (type === "DRAW_CARD") {
       playGameSound("draw");
-      animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), actor, null);
+      animateDrawResults(payload, actor);
     } else if (type === "CALL_UNO") {
-      playGameSound("uno"); gameVibrate([60, 30, 100]); showNotice(`${actorName} called UNO!`);
+      playGameSound("uno"); animateGameCall("UNO!"); gameVibrate([60, 30, 100]); showNotice(`${actorName} called UNO!`);
     } else if (type === "CATCH_UNO") {
-      playGameSound("catch"); gameVibrate([100, 40, 100]); showNotice(`${actorName} caught UNO!`);
+      playGameSound("catch"); animateGameCall("CATCH!"); animateDrawResults(payload); gameVibrate([100, 40, 100]); showNotice(`${actorName} caught UNO!`);
     } else if (type === "ACCEPT_WILD_FOUR" || type === "CHALLENGE_WILD_FOUR") {
-      playGameSound("wild-four"); gameVibrate([45, 30, 45]); showNotice(type === "CHALLENGE_WILD_FOUR" ? "Wild +4 challenged!" : "Draw four!");
+      playGameSound("wild-four"); animateCardImpact({ kind: "WILD_DRAW_FOUR" }); animateDrawResults(payload); gameVibrate([45, 30, 45]); showNotice(type === "CHALLENGE_WILD_FOUR" ? "Wild +4 challenged!" : "Draw four!");
     }
+  }
+
+  function animateDrawResults(payload: Record<string, unknown>, fallbackTarget: Element | null = null) {
+    const draws = Array.isArray(payload.draws) ? payload.draws : [];
+    if (draws.length === 0 && fallbackTarget) {
+      animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), fallbackTarget, null);
+      animatePenaltyTarget(fallbackTarget, 1);
+      return;
+    }
+    draws.forEach((entry, drawIndex) => {
+      if (!entry || typeof entry !== "object") return;
+      const draw = entry as { playerId?: unknown; count?: unknown };
+      if (typeof draw.playerId !== "string" || typeof draw.count !== "number") return;
+      const count = draw.count;
+      const target = draw.playerId === me?.id
+        ? document.querySelector(".unomgb-x-hand-zone")
+        : document.querySelector(`[data-player-id="${draw.playerId}"]`);
+      window.setTimeout(() => {
+        animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), target, null, count);
+        animatePenaltyTarget(target, count);
+      }, 360 + drawIndex * 120);
+    });
   }
 
   function showNotice(message: string) { setNotice(message); window.setTimeout(() => setNotice((current) => current === message ? "" : current), 2200); }
