@@ -124,6 +124,51 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
   --ink-red: #ef334d; --ink-blue: #238bf5; --ink-yellow: #ffd232; --ink-green: #11b67b;
 }
 .unomgb-x-hand-heading-actions > span, .opponent-avatar strong { color: white; }
+.wild-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid #57caff66;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #123c67, #0a2349 65%, #182f56);
+}
+.wild-choice-info, .wild-choice-actions, .wild-choice button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wild-choice-info img { width: 28px; transform: rotate(-9deg); }
+.wild-choice-info strong { display: block; color: #fff; font-size: 16px; font-weight: 900; }
+.wild-choice-info small { display: block; color: #c5dcf5; font-size: 12px; line-height: 1.35; }
+.wild-choice button {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #ffffff66;
+  border-radius: 11px;
+  background: linear-gradient(#16b9ee, #0873c8);
+  box-shadow: inset 0 1px #ffffff40, 0 3px 0 #023965;
+  color: white;
+  font-size: 14px;
+  font-weight: 900;
+}
+.wild-choice button:last-child {
+  background: linear-gradient(#ff5266, #cf193e);
+  box-shadow: inset 0 1px #ffffff40, 0 3px 0 #790d2a;
+}
+.wild-choice button i { font-size: 19px; }
+.wild-choice button:hover:enabled { filter: brightness(1.1); }
+.wild-choice button:active:enabled { transform: translateY(2px); }
+.wild-choice button:focus-visible { outline: 3px solid #ffdc51; outline-offset: 3px; }
+.wild-choice button:disabled { opacity: .65; }
+@media (max-width: 660px) {
+  .wild-choice { flex-direction: column; gap: 8px; padding: 8px 8px 11px; }
+  .wild-choice-actions { width: 100%; }
+  .wild-choice button { flex: 1; padding: 0 4px; gap: 5px; font-size: 13px; }
+}
 .chosen-color {
   position: absolute; bottom: -8px; z-index: 5; padding: 3px 12px; border: 2px solid white;
   border-radius: 14px; font: 900 12px "Nunito Sans",sans-serif; color: white; box-shadow: 0 3px 9px #00163866;

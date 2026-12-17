@@ -3569,7 +3569,7 @@ letter-spacing: 0.01em;
   position: relative;
   overflow: hidden;
 
-  width: 110px;
+  width: 100px;
   aspect-ratio: 2 / 3;
 
   border: 4px solid rgba(255, 255, 255, 0.95);
@@ -3989,7 +3989,7 @@ letter-spacing: 0.01em;
   position: relative;
   z-index: 2;
 
-  width: min(148px, 34vw);
+  width: min(132px, 30vw);
   aspect-ratio: 2 / 3;
 
   border-width: 5px;
@@ -4526,7 +4526,7 @@ letter-spacing: 0.01em;
   display: grid;
   grid-template-columns: repeat(
     var(--hand-card-count),
-    minmax(0, min(104px, 100%))
+    minmax(0, min(94px, 100%))
   );
 
   align-items: start;
@@ -4589,7 +4589,7 @@ letter-spacing: 0.01em;
 .hand-grid {
   display: grid;
 
-  grid-template-columns: repeat(auto-fill, minmax(86px, 104px));
+  grid-template-columns: repeat(auto-fill, minmax(80px, 94px));
 
   justify-content: start;
   align-items: start;
@@ -4896,9 +4896,9 @@ letter-spacing: 0.01em;
 
   .hand-fit .hand-card,
   .hand-grid .hand-card {
-    flex: 0 0 76px;
+    flex: 0 0 68px;
 
-    width: 76px;
+    width: 68px;
 
     padding: 5px;
 
@@ -4945,9 +4945,9 @@ letter-spacing: 0.01em;
 
   .hand-fit .hand-card,
   .hand-grid .hand-card {
-    flex-basis: 72px;
+    flex-basis: 64px;
 
-    width: 72px;
+    width: 64px;
 
     padding: 4px;
 
@@ -6374,7 +6374,7 @@ button:disabled {
     font-size: 9px;
   }
   .unomgb-x-draw-pile {
-    width: 82px;
+    width: 74px;
     border-width: 3px;
     border-radius: 13px;
   }
