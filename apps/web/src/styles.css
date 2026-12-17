@@ -41,6 +41,7 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
 #winnerModal .modal-home-button { color: #e0ebff; }
 #colorModal .color-options { gap: clamp(8px, 3vw, 16px); }
 #colorModal .color-choice { flex: none; width: clamp(42px, 13vw, 54px); height: auto; min-height: 0; aspect-ratio: 1; }
+#colorModal .color-choice, #colorModal .color-choice::before { border-radius: 0; }
 .color-cancel { display: block; background: transparent; border: 0; color: #dceaff; margin: 18px auto 0; font-weight: 700; padding: 6px 20px; }
 body:has(#winnerModal) .game-confetti { opacity: .35; }
 .winner-actions { display: grid; gap: 10px; margin-top: 18px; }
