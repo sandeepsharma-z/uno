@@ -1,16 +1,18 @@
 import { createRoomSchema, joinRoomSchema } from "@unobash/contracts";
 import { useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { createRoom, joinRoom } from "../api";
 
 export function HomePage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const invite = params.get("join")?.trim().toUpperCase();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [soundOn, setSoundOn] = useState(false);
-  const [mode, setMode] = useState<"create" | "join">("create");
+  const [mode, setMode] = useState<"create" | "join">(invite !== undefined ? "join" : "create");
   const [name, setName] = useState("");
   const [roomName, setRoomName] = useState("Friday Night Game");
-  const [roomCode, setRoomCode] = useState("");
+  const [roomCode, setRoomCode] = useState(invite && /^[A-Z2-9]{6}$/.test(invite) ? invite : "");
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [startingHandSize, setStartingHandSize] = useState<5 | 7 | 10>(7);
   const [busy, setBusy] = useState(false);
@@ -78,7 +80,7 @@ export function HomePage() {
             <div className="col-12"><label htmlFor="name">PLAYER NAME</label><div className="input-wrap"><i className="ph ph-user" /><input id="name" {...validation("playerName")} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder="Your name" autoComplete="name" required /></div>{hint("playerName")}</div>
             {mode === "create" ? <><div className="col-12"><label htmlFor="roomName">ROOM NAME</label><div className="input-wrap"><i className="ph ph-dice-five" /><input id="roomName" {...validation("roomName")} value={roomName} onChange={(e) => setRoomName(e.target.value)} maxLength={32} placeholder="Friday Night Game" required /></div>{hint("roomName")}</div><div className="col-6"><label htmlFor="players">PLAYERS</label><div className="input-wrap select-wrap"><i className="ph ph-users-three" /><select id="players" value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))}>{[2,4,6,8,10].map((v) => <option key={v} value={v}>{v} Players</option>)}</select><i className="ph ph-caret-down chevron" /></div></div><div className="col-6"><label htmlFor="cards">CARDS</label><div className="input-wrap select-wrap"><i className="ph ph-stack" /><select id="cards" value={startingHandSize} onChange={(e) => setStartingHandSize(Number(e.target.value) as 5 | 7 | 10)}><option value={5}>5 Cards</option><option value={7}>7 Cards</option><option value={10}>10 Cards</option></select><i className="ph ph-caret-down chevron" /></div></div></> : <div className="col-12"><label htmlFor="roomCode">ROOM CODE</label><div className="input-wrap"><i className="ph ph-hash" /><input id="roomCode" {...validation("roomCode")} value={roomCode} onChange={(e) => setRoomCode(e.target.value.toUpperCase())} maxLength={6} placeholder="A7K9P2" autoComplete="off" required /></div>{hint("roomCode")}</div>}
           </div>{error && <div className="api-error" role="alert">{error}</div>}<button className="submit-btn" type="submit" disabled={busy}><span>{busy ? "Please wait…" : mode === "create" ? "Create Room" : "Join Room"}</span><i className="ph ph-arrow-right arrow" /></button></form>
-          <div className="lobby-meta"><span>Private room</span><span className="dot" /><span>{mode === "create" ? "Share the room code with friends" : "Enter the code shared by your friend"}</span></div>
+          <div className="lobby-meta"><span>Private room</span><span className="dot" /><span>{mode === "create" ? "Share the room link with friends" : "Enter the code shared by your friend"}</span></div>
         </div>
       </section>
       <div className="bottom-hints"><span>Fast gameplay</span><span>Play with friends</span><span>Desktop &amp; mobile</span></div>

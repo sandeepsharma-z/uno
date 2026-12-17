@@ -1,3 +1,4 @@
+import { TableLoader } from "../TableLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getRoom, leaveRoom, removePlayer, startMatch, setReady, waitForEvents } from "../api";
@@ -11,6 +12,13 @@ export function LobbyPage() {
   const [soundOn, setSoundOn] = useState(false);
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [error, setError] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  const [manualCopy, setManualCopy] = useState("");
+  useEffect(() => {
+    if (!copyStatus) return;
+    const timer = window.setTimeout(() => setCopyStatus(""), 2600);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -52,14 +60,35 @@ export function LobbyPage() {
     return () => controller.abort();
   }, [room?.id, refresh, navigate]);
 
-  if (!room) return <div className="boot-screen"><span className="brand-name">Uno Bash</span><span>{error || "Opening the lobby…"}</span></div>;
+  if (!room) return <TableLoader label="Opening the lobby" error={error} />;
   const me = room.players.find((player) => player.id === room.viewerPlayerId);
   if (!me) return null;
   const waiting = room.players.filter(p => !p.isHost && p.status !== "READY").map(p => p.displayName);
   const everyoneReady = room.players.length >= 2 && room.players.every((player) => player.isHost || player.status === "READY");
   const emptySeats = Array.from({ length: Math.max(0, room.maxPlayers - room.players.length) });
 
-  async function copyInvite() { await navigator.clipboard.writeText(room!.code); }
+  async function copyInvite(shareLink = false) {
+    if (!room) return;
+    setManualCopy("");
+    setCopyStatus("");
+    const link = new URL("/", window.location.origin);
+    link.searchParams.set("join", room.code);
+    if (shareLink && navigator.share) {
+      try {
+        await navigator.share({ title: "Uno Bash", text: "Join my game in Uno Bash!", url: link.href });
+        return;
+      } catch (reason) {
+        if (reason instanceof Error && reason.name === "AbortError") return;
+      }
+    }
+    const value = shareLink ? link.href : room.code;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyStatus(shareLink ? "Invite link copied!" : "Room code copied!");
+    } catch {
+      setManualCopy(value);
+    }
+  }
   async function toggleSound() { const audio = audioRef.current; if (!audio) return; if (soundOn) audio.pause(); else await audio.play().catch(() => undefined); setSoundOn(!soundOn); }
   async function leave() { setBusy(true); try { await leaveRoom(room!.id); navigate("/", { replace: true }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not leave the room."); setBusy(false); } }
   async function submitLobbyAction(action: "ready" | "start") {
@@ -101,9 +130,13 @@ export function LobbyPage() {
     <div className="container lobby-nxt2-container">
       <header className="lobby-nxt2-header"><a className="lobby-nxt2-home-btn" href="/" aria-disabled={busy} onClick={(event) => { event.preventDefault(); if (!busy) void leave(); }}><i className="ph ph-arrow-left" /><span>Home</span></a><div className="lobby-nxt2-header-actions"><button className="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music" onClick={() => void toggleSound()}><span className="sound-icon"><i id="soundIcon" className={`ph ${soundOn ? "ph-speaker-high" : "ph-speaker-slash"}`} /></span><span id="soundText">{soundOn ? "Sound On" : "Sound Off"}</span></button><button type="button" className="lobby-nxt2-copy-btn" onClick={() => void copyInvite()}><i className="ph ph-copy" /><span>Copy Code</span></button></div></header>
       <section className="lobby-nxt2-main">
-        <div className="lobby-nxt2-intro"><div className="lobby-nxt2-eyebrow"><span /> GAME LOBBY <span /></div><h1>UnoBash <strong>Room</strong></h1><p>Waiting for your friends to join. Share the room code and get ready to play.</p></div>
+        <div className="lobby-nxt2-intro"><div className="lobby-nxt2-eyebrow"><span /> GAME LOBBY <span /></div><h1>UnoBash <strong>Room</strong></h1><p>Waiting for your friends to join. Share the room link and get ready to play.</p></div>
         <div className="row g-3 lobby-nxt2-info-row"><div className="col-12 col-lg-6"><article className="lobby-nxt2-info-card"><div className="lobby-nxt2-card-art"><img src="/images/lobby-1.png" alt="" /></div><div className="lobby-nxt2-info-icon"><i className="ph ph-hash" /></div><div className="lobby-nxt2-info-content"><span className="lobby-nxt2-info-label">ROOM CODE</span><div className="lobby-nxt2-room-code-row"><strong>{room.code}</strong><button type="button" className="lobby-nxt2-mini-copy" onClick={() => void copyInvite()} aria-label="Copy room code"><i className="ph ph-copy" /></button></div><small>Share this code with your friends</small></div></article></div><div className="col-12 col-lg-6"><article className="lobby-nxt2-info-card"><div className="lobby-nxt2-card-art"><img src="/images/lobby-2.png" alt="" /></div><div className="lobby-nxt2-info-icon"><i className="ph ph-stack" /></div><div className="lobby-nxt2-info-content"><span className="lobby-nxt2-info-label">STARTING CARDS</span><strong className="lobby-nxt2-info-value">{room.startingHandSize} Cards</strong><small>Selected on previous screen</small></div></article></div></div>
-        <section className="lobby-nxt2-players-card"><div className="lobby-nxt2-section-header"><div><span className="lobby-nxt2-section-label">PLAYERS</span><h2>Ready to play</h2></div><div className="lobby-nxt2-player-count"><strong>{room.players.length}</strong><span>/</span><span>{room.maxPlayers}</span></div></div><div className="lobby-nxt2-invite-row"><div className="lobby-nxt2-invite-icon"><i className="ph ph-link" /></div><div className="lobby-nxt2-invite-text"><strong>Invite your friends</strong><span>Share the room code with them to join.</span></div><button type="button" className="lobby-nxt2-invite-btn" onClick={() => void copyInvite()}><i className="ph ph-share-network" /><span>Invite</span></button></div>
+        <section className="lobby-nxt2-players-card"><div className="lobby-nxt2-section-header"><div><span className="lobby-nxt2-section-label">PLAYERS</span><h2>Ready to play</h2></div><div className="lobby-nxt2-player-count"><strong>{room.players.length}</strong><span>/</span><span>{room.maxPlayers}</span></div></div><div className="lobby-nxt2-invite-row"><div className="lobby-nxt2-invite-icon"><i className="ph ph-link" /></div><div className="lobby-nxt2-invite-text"><strong>Invite your friends</strong><span>Send a link to join this room.</span></div><button type="button" className="lobby-nxt2-invite-btn" onClick={() => void copyInvite(true)}><i className="ph ph-share-network" /><span>Share link</span></button></div>
+          {copyStatus && <div className="unomgb-x-event-toast" role="status">{copyStatus}</div>}
+          {manualCopy && <label className="invite-fallback">Select and copy {manualCopy === room.code ? "the code" : "the invite link"}
+            <input readOnly value={manualCopy} autoFocus onFocus={event => event.target.select()} onClick={event => event.currentTarget.select()} />
+          </label>}
           <div className="lobby-nxt2-players-list">{room.players.map((player) => <div className="lobby-nxt2-player-row" key={player.id}><div className="lobby-nxt2-player-avatar">{player.displayName.slice(0,1).toUpperCase()}</div><div className="lobby-nxt2-player-info"><div className="lobby-nxt2-player-name-row"><strong className="lobby-nxt2-player-name">{player.displayName}{player.id === me.id ? " (You)" : ""}</strong>{player.isHost && <span className="lobby-nxt2-host-badge"><i className="ph ph-user-circle-plus" />Host</span>}</div></div><div className="lobby-nxt2-player-actions"><div className="lobby-nxt2-player-online"><i />{player.status === "READY" ? "Ready" : "Online"}</div>{me.isHost && !player.isHost && <button type="button" className="lobby-nxt2-remove-btn" onClick={() => void remove(player.id)}><i className="ph ph-x" /><span>Remove</span></button>}</div></div>)}{emptySeats.map((_, index) => <div className="lobby-nxt2-player-row lobby-nxt2-empty-player" key={index}><div className="lobby-nxt2-player-avatar empty"><i className="ph ph-user-plus" /></div><div className="lobby-nxt2-player-info"><strong>Waiting for player...</strong><span>Open slot</span></div></div>)}</div>
           {error && <div className="api-error" role="alert">{error}</div>}<div className="lobby-nxt2-start-wrap">{me.isHost ? <button className="lobby-nxt2-start-btn" disabled={!everyoneReady || busy} onClick={() => void submitLobbyAction("start")}><span>{busy ? "Starting…" : everyoneReady ? "Start Game" : "Waiting for players"}</span><i className="ph ph-arrow-right" /></button> : <button className={`lobby-nxt2-start-btn ${me.status === "READY" ? "is-ready" : ""}`} disabled={busy} onClick={() => void submitLobbyAction("ready")}><span>{busy ? "Updating…" : me.status === "READY" ? "Ready — tap to cancel" : "I'm Ready"}</span><i className="ph ph-check-circle" /></button>}<p>{room.players.length < 2 ? "At least 2 players are required to start." : me.isHost ? (waiting.length ? "Waiting for " + waiting.join(", ") + " to tap I’m Ready." : "Everyone is ready.") : "The host will start once everyone is ready."}</p></div>
         </section>

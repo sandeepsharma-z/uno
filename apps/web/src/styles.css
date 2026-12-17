@@ -5,13 +5,21 @@
 @import url('/css/style.css');
 
 #root { min-height: 100%; }
+.lobby-nxt2-invite-btn { white-space: nowrap; flex-shrink: 0; }
+.lobby-nxt2-invite-row .lobby-nxt2-invite-btn { width: auto; padding: 0 10px; }
+.lobby-nxt2-invite-row .lobby-nxt2-invite-btn span { display: inline; }
+@media (max-width: 360px) {
+  .lobby-nxt2-invite-row .lobby-nxt2-invite-icon { display: none; }
+}
+.invite-fallback { display: grid; gap: 6px; margin: 12px 0; color: #fff; font-size: 13px; }
+.invite-fallback input { min-width: 0; padding: 10px; background: #061834; color: white; border: 1px solid #46caff; border-radius: 10px; }
 .lobby-card .field-error { display: block; margin-top: 6px; color: #ffb7b7; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .lobby-card .input-wrap:has([aria-invalid="true"]) { border-color: #ff818d; }
 .lobby-nxt2-page { background: #080d25 url('/images/hero-new.webp') center / cover fixed no-repeat; }
 button:disabled { cursor: not-allowed; }
 .offline-banner { position: fixed; z-index: 9999; top: 8px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); padding: 9px 14px; border-radius: 12px; color: #2a2100; background: #ffe27a; text-align: center; font-size: 12px; font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
-.boot-screen { min-height: 100vh; display: grid; place-content: center; gap: 18px; text-align: center; color: white; background: #111b4d; font-family: "Nunito Sans", sans-serif; }
-.boot-screen .brand-name { font-size: 46px; font-weight: 900; }
+
+
 .api-error { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(223,45,59,.35); border-radius: 10px; color: #b51f30; background: rgba(255,255,255,.7); font-size: 13px; font-weight: 800; }
 .lobby-nxt2-ready-btn { border: 1px solid rgba(22,190,122,.35); border-radius: 9px; padding: 8px 13px; color: #08794d; background: rgba(35,210,135,.12); font-weight: 900; }
 .lobby-nxt2-ready-btn.is-ready { color: white; background: #159a62; }

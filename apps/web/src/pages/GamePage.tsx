@@ -1,3 +1,4 @@
+import { TableLoader } from "../TableLoader";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { gameAction, getMatch, restartMatch, waitForEvents } from "../api";
@@ -120,7 +121,7 @@ function Table() {
   function selectCard(card: Card) { if (!isPlayable(card) || busy) return; if (state?.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) setSwapCard(card); else if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") setWildCard(card); else void act("play-card", { cardId: card.id }); }
   async function restart() { setBusy(true); setError(""); try { const next = await restartMatch(matchId); navigate(`/game/${next.matchId}`, { replace: true }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not restart the game."); } finally { setBusy(false); } }
 
-  if (!game || !state || !me) return <div className="boot-screen"><span className="brand-name">Uno Bash</span><span>{error || "Dealing the cards…"}</span></div>;
+  if (!game || !state || !me) return <TableLoader label="Dealing the cards" error={error} />;
   // Keep special cards visible at the start of horizontally scrollable hands.
   const priority = (card: Card) => ["REVERSE", "WILD", "WILD_DRAW_FOUR"].includes(card.kind) ? 0 : 1;
   const hand = [...(me.hand ?? [])].sort((a, b) => priority(a) - priority(b));

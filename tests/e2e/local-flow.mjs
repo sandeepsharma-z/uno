@@ -38,10 +38,27 @@ try {
   const roomCode = host.url().split("/").at(-1);
   if (!roomCode) throw new Error("Room code was not present in the lobby URL.");
 
-  await guest.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-  await guest.locator(".mode-switch .mode").nth(1).click();
+  await host.evaluate(() => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: async data => { window.sharedURL = data.url; } });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async value => { window.copied = value; } } });
+  });
+  const share = host.getByRole("button", { name: "Share link" });
+  await share.click();
+  const link = await host.evaluate(() => window.sharedURL);
+  if (link !== baseUrl + "/?join=" + roomCode) throw new Error("Incorrect room invite");
+  await host.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  await share.click();
+  if (await host.evaluate(() => window.copied) !== link) throw new Error("Link fallback failed");
+  await host.locator(".lobby-nxt2-copy-btn").click();
+  if (await host.evaluate(() => window.copied) !== roomCode) throw new Error("Copy Code failed");
+  await guest.route("**/api/v1/session", async route => {
+    await guest.locator(".deal-fan").waitFor();
+    await guest.screenshot({ path: "test-output/invite-loader.png" });
+    await route.continue();
+  }, { times: 1 });
+  await guest.goto(link, { waitUntil: "networkidle" });
   await guest.getByLabel("PLAYER NAME").fill("E2E Guest");
-  await guest.getByLabel("ROOM CODE").fill(roomCode);
+  if (await guest.getByLabel("ROOM CODE").inputValue() !== roomCode) throw new Error("Invite did not prefill the code");
   const joinStartedAt = Date.now();
   await guest.locator("form .submit-btn").click();
   await guest.waitForURL(new RegExp(`/lobby/${roomCode}$`));

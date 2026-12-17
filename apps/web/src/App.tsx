@@ -1,3 +1,4 @@
+import { TableLoader } from "./TableLoader";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ensureSession } from "./api";
@@ -23,7 +24,7 @@ export function App() {
     return () => { document.removeEventListener("pointerdown", unlock); document.removeEventListener("keydown", unlock); };
   }, []);
 
-  if (status === "loading") return <div className="boot-screen"><div className="brand-mark">UNO <b>BASH</b></div><span>Preparing the table…</span></div>;
+  if (status === "loading") return <TableLoader label="Preparing the table" />;
 
   return (
     <>
