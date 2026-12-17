@@ -9,13 +9,12 @@
     <title>UnoBash — Same Game. Bigger Fun.</title>
   </head>
   <body>
-    <div id="root">
-      <div class="table-loader" role="status">
+    <div id="table-loader" class="table-loader" role="status">
         <div class="deal-fan" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="deal-brand">Uno <b>Bash</b></div>
-        <span>Preparing the table…</span><div class="deal-track" aria-hidden="true"></div>
-      </div>
+        <span id="loading-label">Preparing the table…</span><div class="deal-track" aria-hidden="true"></div>
     </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

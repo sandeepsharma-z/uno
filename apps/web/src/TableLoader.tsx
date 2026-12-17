@@ -1,8 +1,15 @@
+import { useLayoutEffect } from "react";
+
 export function TableLoader({ label, error }: { label: string; error?: string }) {
-  return <div className="table-loader" role={error ? "alert" : "status"}>
-    <div className="deal-fan" aria-hidden="true"><i /><i /><i /></div>
-    <div className="deal-brand">Uno <b>Bash</b></div>
-    {error ? <><span>{error}</span><a href="/">Back home</a></> :
-      <><span>{label}…</span><div className="deal-track" aria-hidden="true" /></>}
-  </div>;
+  // Keep the first-paint cards mounted through session and route transitions.
+  useLayoutEffect(() => {
+    const loader = document.getElementById("table-loader")!;
+    document.getElementById("loading-label")!.textContent = label + "…";
+    loader.classList.toggle("is-finished", Boolean(error));
+    return () => { loader.classList.add("is-finished"); };
+  }, [label, error]);
+
+  return error ? <div className="table-loader" role="alert">
+    <span>{error}</span><a href="/">Back home</a>
+  </div> : null;
 }
