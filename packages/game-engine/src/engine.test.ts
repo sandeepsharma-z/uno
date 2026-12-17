@@ -72,6 +72,7 @@ describe("classic deck", () => {
   it("creates 108 unique physical cards", () => {
     const deck = createClassicDeck();
     expect(deck).toHaveLength(108);
+    expect(deck.filter(item => item.kind === "REVERSE")).toHaveLength(8);
     expect(new Set(deck.map((item) => item.id))).toHaveLength(108);
     expect(deck.filter((item) => item.kind === "WILD")).toHaveLength(4);
     expect(deck.filter((item) => item.kind === "WILD_DRAW_FOUR")).toHaveLength(4);
