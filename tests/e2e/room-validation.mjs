@@ -23,12 +23,21 @@ try {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
+    const roomName = page.locator("#roomName");
+    assert.equal(await roomName.inputValue(), "");
+    assert.equal(await roomName.getAttribute("placeholder"), "Friday Night Game");
+    assert.equal(await roomName.getAttribute("maxlength"), "32");
+    assert.deepEqual(await page.locator("#players option").evaluateAll(options => options.map(o => Number(o.value))),
+      [2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    await page.selectOption("#players", "9");
     await invalid("name", "", /Enter your name/);
     await invalid("name", "   ", /Enter your name/);
     await invalid("name", "A", /at least 2/);
     await invalid("name", "A@", /Use letters/);
     await page.locator("#name").fill("Sandeep");
+    await invalid("roomName", "", /Enter a room name/);
     await invalid("roomName", " ", /Enter a room name/);
+    await invalid("roomName", " A ", /at least 2/);
     await page.locator(".mode").nth(1).click();
     assert.equal(await alert.count(), 0);
     assert.equal(await page.locator("#name").inputValue(), "Sandeep");
