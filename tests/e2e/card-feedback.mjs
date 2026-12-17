@@ -29,6 +29,13 @@ try {
     });
     await page.goto((process.env.E2E_BASE_URL ?? "http://localhost:3000") + "/game/test");
     await page.locator(".hand-card").first().waitFor();
+    const faces = ["red-3", "red-skip", "red-reverse", "red-draw-2", "black-wild-card", "black-wild-draw-4", "blue-6"];
+    const handImages = await page.locator(".hand-card img").evaluateAll(images =>
+      Promise.all(images.map(async image => {
+        await image.decode();
+        return image.getAttribute("src");
+      })));
+    assert.deepEqual(handImages.sort(), faces.map(face => `/game-cards/${face}.svg`).sort());
     assert.equal(await page.locator(".hand-card").last().isDisabled(), true);
     await page.locator(".unomgb-x-hand-view-toggle").click();
     const turn = page.locator(".unomgb-x-turn-summary");
@@ -48,6 +55,8 @@ try {
       await route.fulfill({ json: { snapshot, events: [{ type: "PLAY_CARD", eventId: String(state.version), payload }] } });
       const impact = page.locator(".game-card-impact--" + card.kind.toLowerCase().replaceAll("_", "-"));
       await impact.waitFor({ state: "attached", timeout: 3000 });
+      const face = faces[Number(card.id)].replace("black-", "red-");
+      assert.equal(await page.locator(".display-card img").getAttribute("src"), `/game-cards/${face}.svg`);
       const mine = state.currentPlayerId === "a";
       assert.equal(await turn.getAttribute("data-turn"), mine ? "mine" : "other");
       assert.equal(await turn.locator("strong").textContent(), mine ? "Asha" : "Ravi");

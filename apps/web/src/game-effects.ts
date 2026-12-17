@@ -1,4 +1,5 @@
 import type { Card } from "./types";
+import { cardArt } from "./card-art";
 
 export type GameSound =
   | "game-open" | "turn-mine" | "turn-other" | "card" | "draw"
@@ -118,7 +119,14 @@ export function animateCardTransfer(from: Element | null, to: Element | null, ca
       const flying = document.createElement("div");
       flying.className = `game-flying-card ${(card?.color ?? (card ? "wild" : "back")).toLowerCase()}`;
       flying.setAttribute("aria-hidden", "true");
-      flying.textContent = cardLabel(card);
+      const art = card && cardArt(card);
+      if (art) {
+        const image = new Image();
+        image.src = art;
+        flying.appendChild(image);
+      } else {
+        flying.textContent = cardLabel(card);
+      }
       flying.style.left = `${source.left + source.width / 2 - 26}px`;
       flying.style.top = `${source.top + source.height / 2 - 39}px`;
       document.body.appendChild(flying);

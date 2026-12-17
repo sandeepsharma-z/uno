@@ -27,10 +27,10 @@ try {
       await route.fulfill({ json: { match: { id: "test", roomId: "r", hostPlayerId: "a" }, round: { number: 1, state } } });
     });
     await page.goto((process.env.E2E_BASE_URL ?? "http://localhost:4186") + "/game/test");
-    await page.locator(".hand-card").filter({ hasText: "Reverse" }).click();
+    await page.getByRole("button", { name: /Reverse/ }).click();
     await page.locator(".direction-counter").waitFor({timeout: 4000});
     assert.equal(await page.locator(".unomgb-x-turn-direction-orbit").evaluate(el => getComputedStyle(el).animationDirection), "reverse");
-    await page.locator(".hand-card").filter({ hasText: "Wild" }).click();
+    await page.getByRole("button", { name: /Wild/ }).click();
     await page.locator("#colorModal .modal").screenshot({ path: "test-output/colors-" + width + ".png" });
     await page.getByRole("button", {name:"GREEN"}).click();
     const modal = page.locator("#winnerModal .modal");
