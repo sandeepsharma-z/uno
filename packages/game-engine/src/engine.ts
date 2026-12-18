@@ -1,5 +1,5 @@
 import { GameRuleError } from "./errors.js";
-import { createClassicDeck, shuffleDeck } from "./deck.js";
+import { createGameDeck, shuffleDeck } from "./deck.js";
 import type {
   CardColor,
   CardInstance,
@@ -28,7 +28,8 @@ function topCard(state: RoundState): CardInstance {
 }
 
 function exactCardMatch(left: CardInstance, right: CardInstance): boolean {
-  return left.color === right.color && left.kind === right.kind && left.value === right.value;
+  return left.color === right.color && left.kind === right.kind && left.value === right.value
+    && left.wildVariant === right.wildVariant;
 }
 
 function playerIndexById(state: RoundState, playerId: string): number {
@@ -122,7 +123,7 @@ export function createRound(
     throw new RangeError("Dealer index is outside the player list.");
   }
 
-  const drawPile = shuffleDeck(createClassicDeck(), randomIndex);
+  const drawPile = shuffleDeck(createGameDeck(), randomIndex);
   const players = playerIds.map((id) => ({ id, hand: [] as CardInstance[], hasCalledUno: false, connected: true }));
 
   for (let cardIndex = 0; cardIndex < rules.startingHandSize; cardIndex += 1) {
@@ -251,6 +252,17 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   }
 
   const pendingWinnerId = player.hand.length === 0 ? player.id : null;
+
+  if (card.wildVariant === "SHUFFLE" && !pendingWinnerId) {
+    const cards = shuffleDeck(next.players.flatMap(p => p.hand));
+    next.unoCatchWindow = null;
+    for (const p of next.players) {
+      p.hand = [];
+      p.hasCalledUno = false;
+    }
+    // Deal to the left first, then resume play in the current direction.
+    cards.forEach((item, i) => next.players[(playerIndex + 1 + i) % next.players.length]!.hand.push(item));
+  }
 
   switch (card.kind) {
     case "SKIP":
@@ -445,6 +457,7 @@ export function projectRoundForPlayer(state: RoundState, viewerId: string): Roun
 }
 
 export function cardPoints(card: CardInstance): number {
+  if (card.wildVariant) return 40;
   if (card.kind === "NUMBER") return card.value ?? 0;
   if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") return 50;
   return 20;

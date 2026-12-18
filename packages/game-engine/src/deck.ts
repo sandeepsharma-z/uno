@@ -38,6 +38,16 @@ export function createClassicDeck(): CardInstance[] {
   return deck;
 }
 
+export function createGameDeck(): CardInstance[] {
+  const deck = createClassicDeck();
+  // The three customizable cards use the standard color-change house rule.
+  for (let copy = 5; copy <= 8; copy++) {
+    deck.push({ id: cardId(null, "WILD", null, copy), kind: "WILD", color: null,
+      value: null, wildVariant: copy === 5 ? "SHUFFLE" : "CUSTOM" });
+  }
+  return deck;
+}
+
 export const cryptoRandomIndex: RandomIndex = (maxExclusive) => randomInt(maxExclusive);
 
 export function shuffleDeck(

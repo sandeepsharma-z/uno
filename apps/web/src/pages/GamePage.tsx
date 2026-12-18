@@ -115,7 +115,7 @@ function Table() {
     if (state.drawnCardId) return isMyTurn && card.id === state.drawnCardId;
     const top = state.topCard;
     const sameFace = card.kind === top.kind && (card.kind !== "NUMBER" || card.value === top.value);
-    if (!isMyTurn) return state.rules.jumpIn && !state.pendingDrawAmount && sameFace && card.color === top.color;
+    if (!isMyTurn) return state.rules.jumpIn && !state.pendingDrawAmount && sameFace && card.color === top.color && card.wildVariant === top.wildVariant;
     if (state.pendingDrawAmount) return state.rules.stacking && card.kind === state.pendingDrawKind;
     return card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR" || card.color === state.activeColor || sameFace;
   }
@@ -179,7 +179,7 @@ function Table() {
       </div>
     </div>}
     {state.phase === "AWAITING_OPENING_COLOR" && isMyTurn && <ColorModal title="Choose a color" choose={(color) => void act("choose-opening-color", { color })} />}
-    {wildCard && isPlayable(wildCard) && <ColorModal cancel={() => setWildCard(null)} title="Choose a color" choose={(color) => { const selected = wildCard; setWildCard(null); void act("play-card", { cardId: selected.id, chosenColor: color }); }} />}
+    {wildCard && isPlayable(wildCard) && <ColorModal cancel={() => setWildCard(null)} title={wildCard.wildVariant === "SHUFFLE" ? "Shuffle hands - choose a color" : "Choose a color"} choose={(color) => { const selected = wildCard; setWildCard(null); void act("play-card", { cardId: selected.id, chosenColor: color }); }} />}
     {swapCard && <div className="unomgb-x-modal-backdrop"><div className="modal"><h2>Swap hands with</h2><div className="winner-actions">{opponents.map((player) => <button className="primary-button" key={player.id} onClick={() => { const selected = swapCard; setSwapCard(null); void act("play-card", { cardId: selected.id, targetPlayerId: player.id }); }}>{player.displayName}</button>)}</div></div></div>}
   </main>;
 
@@ -250,7 +250,10 @@ function ColorModal({ title, choose, cancel }: { title: string; choose: (color: 
 function CardContents({ card, selectedColor }: { card: Card; selectedColor?: CardColor | null }) {
   const color = card.color ?? selectedColor;
   const label = [color?.toLowerCase(), cardLabel(card)].filter(Boolean).join(" ");
-  return <img className="card-art" src={cardArt(card, selectedColor)} alt={label} draggable={false} />;
+  return <>
+    <img className="card-art" src={cardArt(card, selectedColor)} alt={label} draggable={false} />
+    {card.wildVariant === "SHUFFLE" && <span className="shuffle-badge" aria-hidden="true">Shuffle</span>}
+  </>;
 }
-function cardLabel(card: Card) { if (card.kind === "NUMBER") return String(card.value); if (card.kind === "DRAW_TWO") return "+2"; if (card.kind === "WILD_DRAW_FOUR") return "+4"; if (card.kind === "REVERSE") return "Reverse"; if (card.kind === "SKIP") return "Skip"; return "Wild"; }
+function cardLabel(card: Card) { if (card.wildVariant === "SHUFFLE") return "Wild Shuffle Hands"; if (card.kind === "NUMBER") return String(card.value); if (card.kind === "DRAW_TWO") return "+2"; if (card.kind === "WILD_DRAW_FOUR") return "+4"; if (card.kind === "REVERSE") return "Reverse"; if (card.kind === "SKIP") return "Skip"; return "Wild"; }
 function cardColor(card: Card) { return (card.color ?? "wild").toLowerCase(); }

@@ -112,6 +112,11 @@ try {
   const hostCards = await host.locator(".hand .hand-card").count();
   const guestCards = await guest.locator(".hand .hand-card").count();
   const totalCards = hostCards + guestCards;
+  for (const page of [host, guest]) {
+    const label = await page.locator(".unomgb-x-pile-label").innerText();
+    const remaining = Number(label.match(/\d+$/)?.[0]);
+    if (remaining + totalCards + 1 !== 112) throw new Error("Opening deck count mismatch: " + label);
+  }
   if (hostCards < 7 || guestCards < 7 || ![14, 16].includes(totalCards)) {
     throw new Error(`Expected valid opening hands; host=${hostCards}, guest=${guestCards}.`);
   }

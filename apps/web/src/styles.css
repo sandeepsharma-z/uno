@@ -57,6 +57,30 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
 .hand-card.playable:not(:disabled) { animation: none; touch-action: manipulation; transition: filter .14s ease, box-shadow .14s ease; }
 .hand-card.playable:not(:disabled):hover { transform: none; filter: brightness(1.12); }
 
+.deal-summary { font-size: 12px; color: #c6e5ff; line-height: 1.5; }
+.deal-summary strong { color: #ffdc59; }
+.card .shuffle-badge {
+  position: absolute;
+  inset: auto 0 21%;
+  padding: 3px 0;
+  color: white;
+  background: #142863;
+  font: 900 clamp(10px, 1vw, 14px) "Nunito Sans", sans-serif;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.unomgb-x-draw-pile:disabled {
+  border-color: #88e2ee;
+  background: radial-gradient(circle at 25% 15%, #69e7ed66, transparent 45%),
+    linear-gradient(145deg, #098caa, #1762aa 58%, #3442a5);
+}
+@media (min-width: 1024px) {
+  .unomgb-x-draw-pile { width: clamp(110px, 8.5vw, 128px); }
+  .unomgb-x-center-stack .display-card { width: clamp(146px, 11.5vw, 172px); }
+  .hand { --desktop-card: clamp(104px, 8vw, 124px); }
+  .hand-fit { grid-template-columns: repeat(var(--hand-card-count), minmax(0, var(--desktop-card))); }
+  .hand-grid { grid-template-columns: repeat(auto-fill, minmax(90px, var(--desktop-card))); }
+}
 .card.hand-card, .card.display-card, .game-flying-card:has(img) {
   padding: 0;
   border-width: 0;

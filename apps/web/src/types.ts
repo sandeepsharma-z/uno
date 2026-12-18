@@ -28,6 +28,7 @@ export type CardColor = "RED" | "YELLOW" | "GREEN" | "BLUE";
 export type CardKind = "NUMBER" | "SKIP" | "REVERSE" | "DRAW_TWO" | "WILD" | "WILD_DRAW_FOUR";
 
 export interface Card {
+  wildVariant?: "SHUFFLE" | "CUSTOM";
   id: string;
   color: CardColor | null;
   kind: CardKind;

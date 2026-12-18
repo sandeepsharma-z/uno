@@ -10,6 +10,7 @@ export type CardKind =
   | "WILD_DRAW_FOUR";
 
 export interface CardInstance {
+  wildVariant?: "SHUFFLE" | "CUSTOM";
   id: string;
   color: CardColor | null;
   kind: CardKind;

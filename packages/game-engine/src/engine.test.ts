@@ -5,6 +5,8 @@ import {
   catchUno,
   challengeWildDrawFour,
   createClassicDeck,
+  createGameDeck,
+  createRound,
   drawCard,
   endTurnAfterDraw,
   handPoints,
@@ -83,6 +85,38 @@ describe("classic deck", () => {
     const shuffled = shuffleDeck(source, () => 0);
     expect(shuffled.map((item) => item.id)).not.toEqual(source.map((item) => item.id));
     expect(source[0]!.id).not.toBe(shuffled[0]!.id);
+  });
+});
+
+describe("112-card rounds", () => {
+  it("accounts for every card at every supported player count and hand size", () => {
+    const deck = createGameDeck();
+    expect(deck.filter(c => c.wildVariant === "SHUFFLE")).toHaveLength(1);
+    expect(deck.filter(c => c.wildVariant === "CUSTOM")).toHaveLength(3);
+    for (let count = 2; count <= 10; count++) {
+      for (const startingHandSize of [5, 7, 10]) {
+        const ids = Array.from({ length: count }, (_, i) => String(i));
+        const round = createRound(ids, { startingHandSize });
+        const extra = round.discardPile[0]!.kind === "DRAW_TWO" ? 2 : 0;
+        expect(round.drawPile.length).toBe(112 - count * startingHandSize - 1 - extra);
+        round.players.forEach((p, i) => expect(p.hand.length).toBe(startingHandSize + (i === 1 ? extra : 0)));
+        const cards = [...round.drawPile, ...round.discardPile, ...round.players.flatMap(p => p.hand)];
+        expect(new Set(cards.map(c => c.id)).size).toBe(112);
+      }
+    }
+  });
+
+  it("redistributes existing hands starting on the left and keeps the chosen color", () => {
+    const state = fixture();
+    const shuffle = createGameDeck().find(c => c.wildVariant === "SHUFFLE")!;
+    state.players[0]!.hand[1] = shuffle;
+    const next = playCard(state, { playerId: "p1", cardId: shuffle.id, chosenColor: "BLUE" });
+    expect(next.players.map(p => p.hand.length)).toEqual([1, 2, 2]);
+    expect(next.players.flatMap(p => p.hand.map(c => c.id)).sort()).toEqual(
+      state.players.flatMap(p => p.hand.filter(c => c !== shuffle).map(c => c.id)).sort());
+    expect(next.activeColor).toBe("BLUE");
+    expect(next.unoCatchWindow).toBeNull();
+    expect(next.drawPile).toEqual(state.drawPile);
   });
 });
 
