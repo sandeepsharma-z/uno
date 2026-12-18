@@ -31,7 +31,17 @@ try {
     await page.locator(".direction-counter").waitFor({timeout: 4000});
     assert.equal(await page.locator(".unomgb-x-turn-direction-orbit").evaluate(el => getComputedStyle(el).animationDirection), "reverse");
     await page.getByRole("button", { name: /Wild/ }).click();
-    await page.locator("#colorModal .modal").screenshot({ path: "test-output/colors-" + width + ".png" });
+    await page.locator(".game-flying-card").first().waitFor({ state: "hidden" });
+    const picker = page.locator("#colorModal .modal");
+    await picker.screenshot({ path: "test-output/colors-" + width + ".png" });
+    const tiles = await picker.locator(".color-choice").evaluateAll(buttons => buttons.map(button => ({
+      ...button.getBoundingClientRect().toJSON(), radius: getComputedStyle(button).borderRadius,
+    })));
+    assert.equal(tiles.length, 4);
+    assert.ok(tiles.every(t => t.radius === "0px" && t.width === t.height && t.width >= 60));
+    const [red, yellow, green, blue] = tiles;
+    assert.ok(red.y === yellow.y && green.y === blue.y && red.bottom < green.y);
+    assert.ok(red.x === green.x && yellow.x === blue.x && red.right < yellow.x);
     await page.getByRole("button", {name:"GREEN"}).click();
     const modal = page.locator("#winnerModal .modal");
     await modal.waitFor({timeout: 4000});
