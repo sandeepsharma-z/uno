@@ -44,7 +44,7 @@ export function LobbyPage() {
             const membership = [...batch.events].reverse().find(event =>
               event.payload.playerId === room.viewerPlayerId && ["PLAYER_LEFT", "PLAYER_REMOVED", "PLAYER_JOINED"].includes(event.type));
             if (membership && membership.type !== "PLAYER_JOINED") {
-              navigate("/", { replace: true });
+              window.location.replace("/");
               return;
             }
             setRoom((current) => current ? applyLobbyEvents(current, batch.events) : current);
@@ -72,7 +72,7 @@ export function LobbyPage() {
     if (!room) return;
     setManualCopy("");
     setCopyStatus("");
-    const link = new URL("/", window.location.origin);
+    const link = new URL("/play", window.location.origin);
     link.searchParams.set("join", room.code);
     if (shareLink && navigator.share) {
       try {
@@ -91,7 +91,7 @@ export function LobbyPage() {
     }
   }
   async function toggleSound() { const audio = audioRef.current; if (!audio) return; if (soundOn) audio.pause(); else await audio.play().catch(() => undefined); setSoundOn(!soundOn); }
-  async function leave() { setBusy(true); try { await leaveRoom(room!.id); navigate("/", { replace: true }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not leave the room."); setBusy(false); } }
+  async function leave() { setBusy(true); try { await leaveRoom(room!.id); window.location.replace("/"); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not leave the room."); setBusy(false); } }
   async function submitLobbyAction(action: "ready" | "start") {
     if (busy || !room || !me || (action === "start" && !everyoneReady)) return;
     setBusy(true);

@@ -17,6 +17,9 @@
       "source": "/health/:path*",
       "destination": "/api/index?__health_path=:path*"
     },
+    { "source": "/play", "destination": "/play.html" },
+    { "source": "/lobby/:code", "destination": "/play.html" },
+    { "source": "/game/:matchId", "destination": "/play.html" },
     {
       "source": "/:path*",
       "destination": "/index.html"

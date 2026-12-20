@@ -11,7 +11,8 @@ export async function enableStaticFrontend(app: FastifyInstance) {
   await app.register(fastifyStatic, { root: webRoot, wildcard: false });
   app.setNotFoundHandler(async (request, reply) => {
     if (request.method === "GET" && !request.url.startsWith("/api/")) {
-      return reply.sendFile("index.html");
+      const path = request.url.split("?")[0]!;
+      return reply.sendFile(/^\/(play\/?$|lobby\/|game\/)/.test(path) ? "play.html" : "index.html");
     }
     return reply.code(404).send({
       error: {

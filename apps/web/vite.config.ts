@@ -1,8 +1,17 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Connect } from "vite";
 import react from "@vitejs/plugin-react";
 
+const gameRoutes: Connect.NextHandleFunction = (req, _res, next) => {
+  if (/^\/(play(?:[/?]|$)|lobby\/|game\/)/.test(req.url ?? "")) req.url = "/play.html";
+  next();
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: "game-routes",
+    configureServer(server) { server.middlewares.use(gameRoutes); },
+    configurePreviewServer(server) { server.middlewares.use(gameRoutes); },
+  }],
   publicDir: "../../assets",
   server: {
     port: 5173,
@@ -12,6 +21,7 @@ export default defineConfig({
     },
   },
   build: {
+    rollupOptions: { input: ["index.html", "play.html"] },
     outDir: "dist",
     emptyOutDir: true,
   },

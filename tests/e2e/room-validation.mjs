@@ -22,7 +22,7 @@ try {
   }
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/");
+    await page.goto("/play");
     const roomName = page.locator("#roomName");
     assert.equal(await roomName.inputValue(), "");
     assert.equal(await roomName.getAttribute("placeholder"), "Friday Night Game");

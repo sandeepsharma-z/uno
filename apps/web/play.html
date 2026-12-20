@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071f52" />
+    <link rel="stylesheet" href="/src/loader.css" />
+    <meta name="description" content="UnoBash real-time multiplayer card game" />
+    <title>UnoBash — Same Game. Bigger Fun.</title>
+  </head>
+  <body>
+    <div id="table-loader" class="table-loader" role="status">
+        <div class="deal-fan" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="deal-brand">Uno <b>Bash</b></div>
+        <span id="loading-label">Preparing the table…</span><div class="deal-track" aria-hidden="true"></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

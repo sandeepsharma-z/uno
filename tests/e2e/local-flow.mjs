@@ -30,6 +30,8 @@ const guest = await guestContext.newPage();
 
 try {
   await host.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+  await host.locator("header .decuno-home-play-btn").first().click({ force: true });
+  await host.waitForURL("**/play");
   await host.screenshot({ path: "test-output/e2e-home-desktop.png", fullPage: true });
   await host.getByLabel("PLAYER NAME").fill("E2E Host");
   await host.getByLabel("ROOM NAME").fill("Browser Test Room");
@@ -45,7 +47,7 @@ try {
   const share = host.getByRole("button", { name: "Share link" });
   await share.click();
   const link = await host.evaluate(() => window.sharedURL);
-  if (link !== baseUrl + "/?join=" + roomCode) throw new Error("Incorrect room invite");
+  if (link !== baseUrl + "/play?join=" + roomCode) throw new Error("Incorrect room invite");
   await host.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
   await share.click();
   if (await host.evaluate(() => window.copied) !== link) throw new Error("Link fallback failed");

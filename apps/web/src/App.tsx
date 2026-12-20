@@ -30,10 +30,10 @@ export function App() {
     <>
       {backendError && <div className="offline-banner">Database is offline locally. Start MySQL to create or join rooms.</div>}
       <Routes>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/play" element={<HomePage />} />
         <Route path="/lobby/:code" element={<LobbyPage />} />
         <Route path="/game/:matchId" element={<GamePage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/play" replace />} />
       </Routes>
     </>
   );

@@ -1,0 +1,2682 @@
+/* =========================================================
+   DECUNO HOME â€” editable global settings
+   Change these values to customize the header and colors.
+========================================================= */
+:root {
+  --decuno-red: #c90020;
+  --decuno-red-dark: #8f0018;
+  --decuno-yellow: #ffd52a;
+  --decuno-ink: #24112d;
+  --decuno-white: #ffffff;
+  --decuno-header-height: 78px;
+  --decuno-content-width: 1320px;
+  --decuno-sidebar-width: 340px;
+  --decuno-font-heading: "Fredoka", sans-serif;
+  --decuno-font-body: "Nunito", sans-serif;
+}
+
+/* Base */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--decuno-font-body);
+  color: var(--decuno-white);
+}
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+@supports not (overflow: clip) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+}
+a {
+  text-decoration: none;
+}
+
+/* Page base background */
+body {
+  background:
+    radial-gradient(ellipse at 10% 10%, rgba(6, 126, 53, .45), transparent 45%),
+    radial-gradient(ellipse at 90% 90%, rgba(2, 70, 36, .5), transparent 45%),
+    linear-gradient(135deg, #064D2B 0%, #075F32 55%, #043D27 100%);
+}
+
+/* Header */
+.decuno-home-header {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  z-index: 999;
+  transition: box-shadow 0.3s ease;
+}
+
+.decuno-home-header.is-sticky {
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.12);
+}
+.decuno-home-navbar {
+  min-height: var(--decuno-header-height);
+  background: rgba(111, 0, 26, 0.78);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.decuno-home-nav-inner {
+  width: 100%;
+  max-width: var(--decuno-content-width);
+  min-height: var(--decuno-header-height);
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.decuno-home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  color: var(--decuno-white);
+}
+.decuno-home-brand-logo {
+  display: block;
+  width: 110px;
+  height: 48px;
+  object-fit: contain;
+}
+.decuno-home-brand-mark {
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--decuno-red);
+  background: var(--decuno-white);
+  border: 4px solid var(--decuno-yellow);
+  border-radius: 50%;
+  font-family: var(--decuno-font-heading);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-10deg);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
+}
+
+.decuno-home-brand-name {
+  font-family: var(--decuno-font-heading);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.decuno-home-desktop-nav {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  align-self: stretch;
+  gap: 4px;
+}
+
+.decuno-home-nav-link {
+  min-width: 112px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: var(--decuno-font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  text-transform: uppercase;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.decuno-home-nav-link:hover,
+.decuno-home-nav-link.is-active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.19);
+}
+
+.decuno-home-play-btn,
+.decuno-home-sidebar-play {
+  min-height: 46px;
+  padding: 0 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid #fff2a6;
+  border-radius: 30px;
+  color: #382000;
+  background: linear-gradient(180deg, #ffe95c 0%, #ffb900 100%);
+  box-shadow: 0 4px 0 #c66b00, 0 7px 18px rgba(0, 0, 0, 0.22);
+  font-family: var(--decuno-font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.decuno-home-play-btn:hover,
+.decuno-home-sidebar-play:hover {
+  color: #382000;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #c66b00, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.decuno-home-menu-toggle {
+  width: 46px;
+  height: 44px;
+  padding: 10px;
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+}
+
+.decuno-home-menu-toggle span {
+  width: 100%;
+  height: 3px;
+  display: block;
+  border-radius: 5px;
+  background: #fff;
+}
+
+/* Mobile slide-in sidebar */
+.decuno-home-sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+  background: rgba(14, 5, 24, 0.68);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.decuno-home-sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 200;
+  width: var(--decuno-sidebar-width);
+  max-width: 88%;
+  height: 100vh;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  background: linear-gradient(160deg, #4a126c 0%, #210d42 55%, #13092d 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.3);
+  transform: translateX(105%);
+  transition: transform 0.32s ease;
+  visibility: hidden;
+}
+
+body.decuno-home-menu-open {
+  overflow: hidden;
+}
+
+body.decuno-home-menu-open .decuno-home-sidebar {
+  transform: translateX(0);
+  visibility: visible;
+}
+
+body.decuno-home-menu-open .decuno-home-sidebar-overlay {
+  opacity: 1;
+  visibility: visible;
+}
+
+.decuno-home-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 25px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.decuno-home-sidebar-close {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 18px;
+}
+
+.decuno-home-sidebar-nav {
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.decuno-home-sidebar-link {
+  padding: 15px 12px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--decuno-font-heading);
+  font-size: 20px;
+  font-weight: 600;
+  transition: background 0.2s ease, padding 0.2s ease;
+}
+
+.decuno-home-sidebar-link span {
+  color: #ffd94c;
+  font-family: var(--decuno-font-body);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.decuno-home-sidebar-link:hover,
+.decuno-home-sidebar-link.is-active {
+  padding-left: 18px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.decuno-home-sidebar-play {
+  margin-top: 18px;
+  width: 100%;
+}
+
+.decuno-home-sidebar-bottom {
+  margin-top: auto;
+  padding-top: 22px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Hero section */
+.decuno-home-hero {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 780px;
+  padding: 60px 24px 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: url("../images/bg5.jpg");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+
+.decuno-home-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(20, 5, 28, 0.12), rgba(20, 5, 28, 0.28));
+  pointer-events: none;
+}
+
+.decuno-home-hero-content {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+z-index: 3;
+}
+
+.decuno-home-hero-logo {
+  margin-bottom: 34px;
+}
+
+.decuno-home-hero-logo img {
+  display: block;
+  width: clamp(220px, 35vw, 420px);
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.28));
+}
+
+.decuno-home-hero-message {
+  position: relative;
+  width: min(100%, 760px);
+  padding: 30px 42px 28px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 2px solid rgba(255, 218, 105, 0.95);
+  border-radius: 26px;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(116, 24, 22, 0.94) 0%,
+      rgba(169, 39, 24, 0.98) 48%,
+      rgba(91, 24, 35, 0.96) 100%
+    );
+
+  box-shadow:
+    0 8px 0 rgba(65, 18, 15, 0.4),
+    0 20px 45px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.decuno-home-hero-message-tag {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #ffe477;
+  font-family: var(--decuno-font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 3px;
+}
+
+.decuno-home-hero-title {
+ margin: 0;
+  color: #fff;
+  font-family: var(--decuno-font-heading);
+  font-size: clamp(38px, 5.6vw, 66px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  -webkit-text-stroke: 4px #4A160D;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+}
+
+.decuno-home-hero-title span {
+  color: #f8da27;
+}
+
+.decuno-home-hero-copy {
+  max-width: 540px;
+  margin: 15px auto 0;
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.decuno-home-hero-btn {
+  min-height: 66px;
+  min-width: 260px;
+  margin-top: 38px;
+  padding: 0 38px;
+  gap: 12px;
+  font-family: var(--decuno-font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: 2px solid #fff2a6;
+    border-radius: 30px;
+    color: #382000;
+    background: linear-gradient(180deg, #ffe95c 0%, #ffb900 100%);
+    box-shadow: 0 4px 0 #c66b00, 0 7px 18px rgba(0, 0, 0, 0.22);
+}
+
+.decuno-home-hero-btn:hover {
+  color: #382000;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 #c66b00, 0 10px 22px rgba(0, 0, 0, 0.25);
+}
+
+.decuno-home-hero-btn i { font-size: 25px; }
+.decuno-home-hero-btn i:last-child { margin-left: 4px; font-size: 20px; }
+.decuno-home-hero-btn {
+  animation: decuno-btn-pulse 2s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+@keyframes decuno-btn-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      0 4px 0 #c66b00,
+      0 7px 18px rgba(0, 0, 0, 0.22),
+      0 0 0 rgba(255, 210, 40, 0);
+  }
+
+  50% {
+    transform: scale(1.035);
+    box-shadow:
+      0 5px 0 #c66b00,
+      0 9px 24px rgba(0, 0, 0, 0.25),
+      0 0 22px rgba(255, 210, 40, 0.45);
+  }
+}
+
+.decuno-home-hero-btn:hover {
+  animation-play-state: paused;
+  transform: translateY(-2px) scale(1.02);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decuno-home-hero-btn {
+    animation: none;
+  }
+}
+/* Responsive header */
+@media (max-width: 991.98px) {
+  :root {
+    --decuno-header-height: 70px;
+  }
+
+  .decuno-home-nav-inner {
+    padding: 0 22px;
+    gap: 16px;
+  }
+
+  .decuno-home-desktop-nav {
+    display: none;
+  }
+
+  .decuno-home-menu-toggle {
+    display: flex;
+  }
+
+  .decuno-home-play-btn {
+    margin-left: auto;
+  }
+
+  .decuno-home-hero {
+    min-height: 720px;
+    padding-top: 80px;
+    padding-bottom: 90px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  :root {
+    --decuno-header-height: 64px;
+    --decuno-sidebar-width: 320px;
+  }
+
+  .decuno-home-nav-inner {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .decuno-home-brand {
+    gap: 7px;
+  }
+
+  .decuno-home-brand-mark {
+    width: 39px;
+    height: 39px;
+    font-size: 24px;
+  }
+
+  .decuno-home-brand-name {
+    font-size: 21px;
+  }
+
+  .decuno-home-play-btn {
+    min-height: 40px;
+    padding: 0 15px;
+    font-size: 15px;
+  }
+
+  .decuno-home-menu-toggle {
+    width: 40px;
+    height: 40px;
+    padding: 9px;
+  }
+
+  .decuno-home-hero {
+    background-attachment: scroll;
+    background-size: cover;
+    background-position: center center;
+  }
+
+  .decuno-home-hero {
+    min-height: 680px;
+    padding: 72px 18px 80px;
+  }
+
+  .decuno-home-hero-kicker {
+    margin-bottom: 10px;
+    font-size: 11px;
+    letter-spacing: 2.5px;
+  }
+
+  .decuno-home-hero-logo {
+    margin-bottom: 38px;
+  }
+
+  .decuno-home-hero-logo img {
+    width: clamp(210px, 62vw, 300px);
+  }
+
+  .decuno-home-hero-message {
+    padding: 25px 18px 23px;
+    border-radius: 20px;
+  }
+
+  .decuno-home-hero-message-tag {
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  .decuno-home-hero-title {
+    font-size: clamp(31px, 8.5vw, 44px);
+  }
+
+  .decuno-home-hero-copy {
+    max-width: 360px;
+    margin-top: 12px;
+    font-size: 14px;
+  }
+
+  .decuno-home-hero-btn {
+    min-width: 220px;
+    min-height: 56px;
+    margin-top: 23px;
+    padding: 0 26px;
+    font-size: 20px;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .decuno-home-brand-name {
+    display: none;
+  }
+
+  .decuno-home-play-btn {
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .decuno-home-hero { background-attachment: scroll; }
+  .decuno-home-play-btn,
+  .decuno-home-sidebar-play,
+  .decuno-home-sidebar,
+  .decuno-home-sidebar-overlay { transition: none; }
+}
+
+/* Floating Card Artwork */
+.card-art-wrap {
+  position: absolute;
+  inset:0;
+  z-index: 4;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  will-change: transform;
+  transition: transform 0.12s ease-out;
+}
+
+.card-art-float {
+  animation: none;
+  will-change: transform;
+}
+
+.card-art-wrap picture {
+  display: block;
+}
+
+.card-art {
+  width: min(93vw, 1680px);
+  height: auto;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 24px 32px rgba(4, 13, 37, 0.16)) saturate(1.03);
+  opacity: 0.98;
+}
+
+@keyframes idleFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(0, -7px, 0) rotate(0.15deg);
+  }
+  50% {
+    transform: translate3d(0, 3px, 0) rotate(0deg);
+  }
+  75% {
+    transform: translate3d(0, 7px, 0) rotate(-0.15deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .card-art-wrap {
+    top: -130px;
+    z-index: 0;
+    transform: translateY(-5px);
+  }
+
+
+  .card-art {
+    width: 100vw;
+    max-width: none;
+    filter: drop-shadow(0 16px 24px rgba(4, 13, 37, 0.14)) saturate(1.02);
+    opacity: 0.92;
+  }
+}
+
+@media (max-width: 480px) {
+  .card-art-wrap {
+    transform: translateY(-8px);
+  }
+
+  .card-art {
+    width: 105vw;
+  }
+}
+
+/* =========================================
+   COMIC BOOK MARQUEE
+========================================= */
+
+.decuno-home-comic {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background-color: #FFDF4F;
+  background-image: radial-gradient(#D99D20 1.2px, transparent 1.2px);
+  background-size: 12px 12px;
+  border-top: 4px solid #191919;
+  border-bottom: 4px solid #191919;
+  z-index: 5;
+  box-sizing: border-box;
+    transform: rotate(-1.2deg) scale(1.01);
+  transform-origin: right center;
+}
+
+.decuno-home-comic__track {
+  display: flex;
+  width: max-content;
+  flex-shrink: 0;
+  animation: decunoComicMove 25s linear infinite;
+  will-change: transform;
+}
+
+.decuno-home-comic__content {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 38px;
+  padding: 0 25px;
+  box-sizing: border-box;
+}
+/* Main Comic Text */
+.decuno-home-comic__text {
+  display: inline-block;
+  color: #171717;
+  font-family: var(--decuno-font-heading);
+  font-size: clamp(28px, 3.5vw, 43px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  -webkit-text-stroke: 1px #171717;
+  text-shadow: 3px 3px 0 #FFFFFF, 5px 5px 0 #171717;
+  transform: rotate(-3deg);
+}
+
+.decuno-home-comic__text--red {
+  color: #E51B2B;
+  transform: rotate(3deg);
+}
+
+/* Comic Burst Shapes */
+.decuno-home-comic__burst {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+  clip-path: polygon(
+    50% 0%, 61% 25%, 85% 10%, 78% 36%,
+    100% 50%, 77% 62%, 91% 89%, 63% 77%,
+    50% 100%, 38% 77%, 10% 90%, 23% 63%,
+    0% 50%, 24% 37%, 10% 11%, 39% 25%
+  );
+  border: 3px solid #171717;
+  transform: rotate(-8deg);
+  filter: drop-shadow(3px 3px 0 #171717);
+}
+
+.decuno-home-comic__burst span {
+  color: #FFFFFF;
+  font-family: var(--decuno-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.5px #171717;
+  text-shadow: 2px 2px 0 #171717;
+  transform: rotate(8deg);
+}
+
+.decuno-home-comic__burst--red {
+  background: #E51B2B;
+}
+
+.decuno-home-comic__burst--blue {
+  background: #1768E8;
+  transform: rotate(9deg) scale(0.9);
+}
+
+.decuno-home-comic__burst--green {
+  background: #269B48;
+  transform: rotate(-5deg) scale(1.05);
+}
+
+/* Infinite Animation */
+@keyframes decunoComicMove {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-1 * var(--decuno-marquee-width)));
+  }
+}
+
+/* Hover Pause */
+@media (hover: hover) {
+  .decuno-home-comic:hover .decuno-home-comic__track {
+    animation-play-state: paused;
+  }
+}
+
+/* Responsive */
+@media (max-width: 575.98px) {
+ .decuno-home-comic {
+  height: 72px;
+}
+
+  .decuno-home-comic__content {
+    gap: 25px;
+    padding: 0 16px;
+  }
+
+  .decuno-home-comic__text {
+    font-size: 27px;
+  }
+
+  .decuno-home-comic__burst {
+    width: 62px;
+    height: 62px;
+  }
+
+  .decuno-home-comic__burst span {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decuno-home-comic__track {
+    animation: none;
+  }
+}
+
+
+/* =========================================
+   HOW TO PLAY - COMIC BENTO DESIGN
+========================================= */
+
+.decuno-home-howto {
+  position: relative;
+  padding: 100px 0 90px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 10% 10%, rgba(6, 126, 53, .45), transparent 45%),
+    radial-gradient(ellipse at 90% 90%, rgba(2, 70, 36, .5), transparent 45%),
+    linear-gradient(135deg, #064D2B 0%, #075F32 55%, #043D27 100%);
+}
+
+.decuno-home-howto__container {
+  position: relative;
+  z-index: 1;
+}
+
+/* =========================================
+   SECTION HEADING
+========================================= */
+
+.decuno-home-howto__header {
+  max-width: 780px;
+  margin: 0 auto 60px;
+  text-align: center;
+}
+
+.decuno-homehowto__eyebrow {
+  display: inline-block;
+  margin-bottom: 20px;
+  padding: 8px 20px;
+  color: #171717;
+  background: #FFDF4F;
+  border: 2px solid #171717;
+  border-radius: 5px;
+  box-shadow: 3px 4px 0 #000;
+  font-family: var(--decuno-font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  transform: rotate(-2deg);
+}
+
+.decuno-homehowto__title {
+  margin: 0;
+  color: #FFFFFF;
+  font-family: var(--decuno-font-heading);
+  font-size: clamp(42px, 5.6vw, 66px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  -webkit-text-stroke: 1.5px #171717;
+  paint-order: stroke fill;
+  text-shadow: 4px 5px 0 #000000;
+}
+
+.decuno-homehowto__title span {
+  display: inline-block;
+  color: #f8da27;
+  transform: rotate(-3deg);
+}
+
+.decuno-homehowto__subtitle {
+  margin: 22px auto 0;
+  color: #ffffff;
+  font-family: var(--decuno-font-body);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+@media (max-width: 767px) {
+  .decuno-home-howto__header {
+    margin-bottom: 30px;
+  }
+}
+/* =========================================
+   BENTO GRID
+========================================= */
+
+.decuno-homehowto__grid {
+   width: 100%;
+  margin: 0 auto;
+}
+
+/* =========================================
+   COMIC CARDS
+========================================= */
+
+.decuno-homehow-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 280px;
+  padding: 25px;
+  overflow: hidden;
+  border: 3px solid #171717;
+  border-radius: 21px;
+  box-shadow: 7px 8px 0 #000;
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.decuno-homehow-card:hover {
+  transform: translateY(-7px) rotate(-1deg);
+  box-shadow: 10px 13px 0 #000;
+}
+
+.decuno-homehow-card--deal {
+  background: linear-gradient(140deg, #FFE16A, #FFB52C);
+}
+
+.decuno-homehow-card--match {
+  background: linear-gradient(125deg, #59C7FA, #2478E9);
+}
+
+.decuno-homehow-card--action {
+  background: linear-gradient(125deg, #56D78A, #159B60);
+}
+
+.decuno-homehow-card--uno {
+  background: linear-gradient(140deg, #FF9A72, #ED4A43);
+}
+
+
+.decuno-homehow-card::after {
+  content: "✦";
+  position: absolute;
+  top: 75px;
+  right: 20px;
+  color: rgba(255, 255, 255, .65);
+  font-size: 30px;
+  transform: rotate(15deg);
+  pointer-events: none;
+}
+
+/* =========================================
+   CARD HEADER
+========================================= */
+
+.decuno-homehow-card__top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.decuno-homehow-card__number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 49px;
+  height: 49px;
+  flex-shrink: 0;
+  color: #FFFFFF;
+  background: #171717;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, .3);
+  font-family: var(--decuno-font-heading);
+  font-size: 19px;
+  font-weight: 700;
+  transform: rotate(-9deg);
+}
+
+.decuno-homehow-card__label {
+  display: inline-block;
+  padding: 7px 13px;
+  color: #171717;
+  background: rgba(255, 255, 255, .85);
+  border: 2px solid #171717;
+  border-radius: 5px;
+  font-family: var(--decuno-font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .2);
+}
+
+/* =========================================
+   CARD BODY
+========================================= */
+
+.decuno-homehow-card__body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.decuno-homehow-card__info {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 52%;
+  min-width: 0;
+}
+
+.decuno-homehow-card__info h3 {
+  margin: 0 0 12px;
+  color: #020202;
+  font-family: var(--decuno-font-heading);
+  font-size: clamp(23px, 2.5vw, 32px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+  text-shadow: 1px 2px 0 rgba(255, 255, 255, 0.852);
+}
+
+.decuno-homehow-card__info p {
+  max-width: 290px;
+  margin: 0;
+  color: #202020;
+  font-family: var(--decuno-font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.65;
+}
+
+/* =========================================
+   CARD ILLUSTRATIONS
+========================================= */
+
+
+/* Small cards */
+.decuno-homehow-card--deal,
+.decuno-homehow-card--uno {
+  padding: 22px;
+}
+
+.decuno-homehow-card--deal .decuno-homehow-card__visual,
+.decuno-homehow-card--uno .decuno-homehow-card__visual {
+  flex-basis: 40%;
+  height: 155px;
+}
+
+.decuno-homehow-card--deal .decuno-homehow-card__info h3,
+.decuno-homehow-card--uno .decuno-homehow-card__info h3 {
+  font-size: clamp(21px, 2vw, 27px);
+}
+
+/* =========================================
+   BOTTOM CTA
+========================================= */
+
+.decuno-homehowto__footer {
+  margin-top: 60px;
+  text-align: center;
+}
+
+.decuno-homehowto__footer p {
+  margin: 0 0 20px;
+  color: #FFDF4F;
+  font-family: var(--decuno-font-heading);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-shadow: 2px 3px 0 #000;
+}
+
+.decuno-homehowto__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-width: 220px;
+  padding: 16px 30px;
+  color: #362100;
+  background: linear-gradient(180deg, #FFE95A, #FFBC00);
+  border: 3px solid #171717;
+  border-radius: 50px;
+  box-shadow: 0 5px 0 #000;
+  font-family: var(--decuno-font-heading);
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.decuno-homehowto__button:hover {
+  color: #362100;
+  transform: translateY(-4px);
+  box-shadow: 0 9px 0 #000;
+}
+
+.decuno-homehowto__button:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #000;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 991.98px) {
+  .decuno-home-howto {
+    padding: 85px 0 75px;
+  }
+
+  .decuno-homehowto__header {
+    margin-bottom: 45px;
+  }
+
+  .decuno-homehow-card {
+    min-height: 260px;
+    padding: 20px;
+  }
+
+  .decuno-homehow-card__visual {
+    height: 145px;
+  }
+
+  .decuno-homehow-card--deal .decuno-homehow-card__visual,
+  .decuno-homehow-card--uno .decuno-homehow-card__visual {
+    height: 135px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .decuno-home-howto {
+    padding: 75px 0 65px;
+  }
+
+  .decuno-homehow-card {
+    min-height: 245px;
+  }
+
+  .decuno-homehow-card__visual {
+    height: 150px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .decuno-home-howto {
+    padding: 65px 0 55px;
+  }
+
+  .decuno-homehowto__eyebrow {
+    font-size: 11px;
+  }
+
+  .decuno-homehowto__title {
+    font-size: 39px;
+    -webkit-text-stroke-width: 1px;
+    text-shadow: 3px 4px 0 #000;
+  }
+
+  .decuno-homehowto__subtitle {
+    max-width: 340px;
+    font-size: 16px;
+  }
+
+  .decuno-homehowto__grid {
+    --bs-gutter-y: 25px;
+  }
+
+  .decuno-homehow-card {
+    min-height: 235px;
+    padding: 17px;
+    border-radius: 16px;
+    box-shadow: 5px 6px 0 #000;
+  }
+
+  .decuno-homehow-card__top {
+    margin-bottom: 10px;
+  }
+
+  .decuno-homehow-card__number {
+    width: 41px;
+    height: 41px;
+    font-size: 16px;
+  }
+
+  .decuno-homehow-card__label {
+    font-size: 10px;
+    padding: 6px 10px;
+  }
+
+  .decuno-homehow-card__body {
+    gap: 8px;
+  }
+
+  .decuno-homehow-card__info h3 {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+
+  .decuno-homehow-card__info p {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .decuno-homehow-card__visual,
+  .decuno-homehow-card--deal .decuno-homehow-card__visual,
+  .decuno-homehow-card--uno .decuno-homehow-card__visual {
+    flex-basis: 40%;
+    height: 135px;
+  }
+
+  .decuno-homehow-card__visual img {
+    max-width: 145px;
+  }
+
+  .decuno-homehowto__footer {
+    margin-top: 42px;
+  }
+
+  .decuno-homehowto__footer p {
+    font-size: 15px;
+  }
+
+  .decuno-homehowto__button {
+    min-width: 195px;
+    padding: 14px 24px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decuno-homehow-card,
+  .decuno-homehow-card__visual img,
+  .decuno-homehowto__button {
+    transition: none;
+  }
+}
+/* Single faded UNO card in each How To Play card */
+.decuno-homehow-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.decuno-homehow-card::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  bottom: -55px;
+  width: 175px;
+  height: 245px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.17;
+  transform: rotate(-12deg);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Different UNO card for each step */
+.decuno-homehow-card--deal::after {
+  background-image: url("../images/yellow2.png");
+}
+
+.decuno-homehow-card--match::after {
+  background-image: url("../images/blue5.png");
+}
+
+.decuno-homehow-card--action::after {
+  background-image: url("../images/greenreverse.png");
+}
+
+.decuno-homehow-card--uno::after {
+  background-image: url("../images/red7.png");
+}
+
+/* Mobile */
+@media (max-width: 575px) {
+  .decuno-homehow-card::after {
+    width: 140px;
+    height: 200px;
+    bottom: -45px;
+  }
+}
+.decuno-home-howto {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 180px;
+}
+
+.decuno-home-howto__bottom-wave {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 150px;
+  line-height: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.decuno-home-howto__bottom-wave svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* ==============================
+   ABOUT OCEAN SECTION
+================================ */
+
+.decuno-home-about {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 100px 0 160px;
+    background: linear-gradient(
+    180deg,
+    #087fbd 0%,
+    #076eaa 45%,
+    #064f8f 100%
+  );
+}
+
+/* Waves */
+
+.decuno-home-about__wave {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  z-index: -1;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.decuno-home-about__wave svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.decuno-home-about__wave--top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 115px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.decuno-home-about__wave--top svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.decuno-home-about__wave--bottom {
+  bottom: 0;
+  height: 115px;
+}
+
+/* Main Layout */
+
+.decuno-home-about__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 35px;
+  z-index:1;
+}
+
+.decuno-home-about__content {
+  flex: 1 1 52%;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.decuno-home-about__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: #FFD83D;
+  color: #171717;
+  border: 2px solid #171717;
+  border-radius: 6px;
+  box-shadow: 3px 4px 0 #171717;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.decuno-home-about__eyebrow span {
+  font-size: 17px;
+}
+
+.decuno-home-about__title {
+  margin: 28px 0 22px;
+  color: #fff;
+  font-family: var(--decuno-font-heading);
+  font-size: clamp(38px, 5vw, 64px);
+  font-weight: 900;
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 4px 5px 0 #000000;
+}
+
+.decuno-home-about__title span {
+  display: block;
+  color: #f8da27;
+}
+
+.decuno-home-about__description {
+  max-width: 550px;
+  margin: 0;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.85;
+}
+
+/* Illustration */
+
+.decuno-home-about__visual {
+  position: relative;
+  flex: 0 0 45%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 390px;
+}
+
+.decuno-home-about__visual img {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 390px;
+  object-fit: contain;
+  filter: drop-shadow(5px 12px 5px rgba(0, 0, 0, .2));
+  transition: transform .35s ease;
+}
+
+.decuno-home-about__visual img:hover {
+  transform: translateY(-6px) rotate(-2deg);
+}
+
+/* Comic Sparkles */
+
+.decuno-home-about__spark {
+  position: absolute;
+  color: #FFD83D;
+  font-size: 38px;
+  z-index: 2;
+}
+
+.decuno-home-about__spark--one {
+  top: 20px;
+  right: 15px;
+}
+
+.decuno-home-about__spark--two {
+  bottom: 35px;
+  left: 5px;
+  font-size: 30px;
+}
+
+/* Responsive */
+
+@media (max-width: 991px) {
+  .decuno-home-about {
+    padding: 80px 0 120px;
+  }
+
+  .decuno-home-about__inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+
+  .decuno-home-about__visual {
+    min-height: 320px;
+  }
+
+  .decuno-home-about__visual img {
+    height: 320px;
+  }
+}
+
+@media (max-width: 575px) {
+  .decuno-home-about {
+    padding: 40px 0 105px;
+  }
+
+  .decuno-home-about__title {
+    font-size: 39px;
+  }
+
+  .decuno-home-about__description {
+    font-size: 16px;
+    line-height: 1.75;
+  }
+
+  .decuno-home-about__visual {
+    min-height: 260px;
+  }
+
+  .decuno-home-about__visual img {
+    height: 260px;
+  }
+
+  .decuno-home-about__wave--top {
+    height: 75px;
+  }
+
+  .decuno-home-about__wave--bottom {
+    height: 85px;
+  }
+}
+
+.decuno-home-faq {
+  position: relative;
+  overflow: hidden;
+  padding: 100px 0;
+   background: linear-gradient(
+    135deg,
+    #FFE66D 0%,
+    #FFC928 55%,
+    #FFAD32 100%
+  );
+}
+
+.decuno-home-faq__header {
+  max-width: 700px;
+  margin: 0 auto 50px;
+}
+
+.decuno-home-faq__eyebrow {
+  display: inline-block;
+  padding: 8px 18px;
+  margin-bottom: 15px;
+  color: #fff;
+  background: #087fbd;
+  border: 2px solid #171717;
+  border-radius: 50px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  transform: rotate(-2deg);
+}
+
+.decuno-home-faq__title {
+  color: #171717;
+  font-size: clamp(32px, 5vw, 58px);
+  font-weight: 900;
+  line-height: 1.08;
+  text-transform: uppercase;
+}
+
+.decuno-home-faq__title span {
+  display: block;
+  color: #E51B2B;
+  text-shadow: 4px 3px 0 #000000;
+}
+
+.decuno-home-faq__subtitle {
+  margin-top: 16px;
+  color: #493b20;
+  font-size: 16px;
+}
+
+.decuno-home-faq__list {
+  max-width: 850px;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+
+.decuno-home-faq__item {
+  overflow: hidden;
+  background: #fffdf5;
+  border: 2px solid #171717;
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 #171717;
+  transition: transform .25s ease,
+              box-shadow .25s ease;
+}
+
+.decuno-home-faq__item:hover {
+  transform: translateY(-3px);
+  box-shadow: 7px 8px 0 #171717;
+}
+
+.decuno-home-faq__question {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  border: 0;
+  background: transparent;
+  color: #171717;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.decuno-home-faq__number {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: #fff;
+  background: #087fbd;
+  border: 2px solid #171717;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  transform: rotate(-5deg);
+}
+
+.decuno-home-faq__toggle {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  color: #fff;
+  background: #066230;
+  border: 2px solid #171717;
+  border-radius: 50%;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.decuno-home-faq__answer {
+  display: none;
+  padding: 0 75px 22px 84px;
+}
+
+.decuno-home-faq__answer p {
+  margin: 0;
+  color: #514b3c;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.decuno-home-faq__item.is-active {
+background: #fff4d0;
+}
+
+.decuno-home-faq__item.is-active
+.decuno-home-faq__answer {
+  display: block;
+}
+
+.decuno-home-faq__footer {
+  margin-top: 55px;
+  color: #171717;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.decuno-home-faq__footer span {
+  color: #E51B2B;
+  padding: 0 8px;
+}
+
+@media (max-width: 575px) {
+  .decuno-home-faq {
+    padding: 70px 0;
+  }
+
+  .decuno-home-faq__header {
+    margin-bottom: 35px;
+  }
+
+  .decuno-home-faq__question {
+    gap: 12px;
+    padding: 16px;
+    font-size: 14px;
+  }
+
+  .decuno-home-faq__number {
+    width: 34px;
+    height: 34px;
+    font-size: 11px;
+  }
+
+  .decuno-home-faq__answer {
+    padding: 0 18px 20px 62px;
+  }
+
+  .decuno-home-faq__answer p {
+    font-size: 14px;
+  }
+}
+
+.decuno-home-faq {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 200px; /* Grass ke liye space */
+}
+
+.decuno-home-faq__grass {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.decuno-home-faq__grass img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+@media (max-width: 767px) {
+  .decuno-home-faq__grass {
+    width: 140%;
+    left: -10%;
+  }
+
+  .decuno-home-faq__grass img {
+    width: 100%;
+    height: auto;
+  }
+}
+@media (max-width: 767px) {
+  .decuno-home-faq {
+    padding-bottom: 100px;
+  }
+}
+
+.decuno-home-footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 80px 0 25px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 10% 10%, rgba(6, 126, 53, .45), transparent 45%),
+    radial-gradient(ellipse at 90% 90%, rgba(2, 70, 36, .5), transparent 45%),
+    linear-gradient(135deg, #064D2B 0%, #075F32 55%, #043D27 100%);
+}
+
+/* Comic top edge */
+.decuno-home-footer__top-art {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 100%;
+  height: 100px;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.decuno-home-footer__top-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Main content */
+.decuno-home-footer .container {
+  position: relative;
+  z-index: 2;
+}
+
+.decuno-home-footer__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 35px 0 55px;
+}
+
+.decuno-home-footer__brand img {
+  display: block;
+  width: 145px;
+  max-width: 100%;
+  height: auto;
+}
+
+.decuno-home-footer__brand p {
+  margin: 15px 0 0;
+  color: #ffcf32;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+/* Footer links */
+.decuno-home-footer__links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.decuno-home-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 17px;
+  color: #fff;
+  background: rgba(255, 255, 255, .09);
+  border: 2px solid rgba(255, 255, 255, .85);
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 #032d1b;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .6px;
+  text-decoration: none;
+  transition: .25s ease;
+}
+
+.decuno-home-footer__links a span {
+  color: #ffcf32;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.decuno-home-footer__links a:hover {
+  color: #063e25;
+  background: #ffcf32;
+  border-color: #ffcf32;
+  box-shadow: 4px 4px 0 #032d1b;
+  transform: translate(-2px, -3px) rotate(-2deg);
+}
+
+.decuno-home-footer__links a:hover span {
+  color: #063e25;
+}
+
+/* Bottom copyright */
+.decuno-home-footer__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, .2);
+}
+
+.decuno-home-footer__bottom p {
+  margin: 0;
+  color: rgba(255, 255, 255, .75);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .7px;
+}
+
+.decuno-home-footer__bottom-tag {
+  color: #ffcf32;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.decuno-home-footer__bottom-tag span {
+  margin-right: 5px;
+  font-size: 15px;
+}
+
+/* Comic decorations */
+.decuno-home-footer__burst {
+  position: absolute;
+  z-index: 1;
+  color: #ffcf32;
+  font-size: 35px;
+  pointer-events: none;
+}
+
+.decuno-home-footer__burst--one {
+  top: 42%;
+  left: 5%;
+  transform: rotate(-15deg);
+}
+
+.decuno-home-footer__burst--two {
+  right: 7%;
+  bottom: 22%;
+  color: #ff5b4d;
+  font-size: 25px;
+  transform: rotate(15deg);
+}
+
+.decuno-home-footer__card {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 60px;
+  border: 3px solid #fff;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 900;
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, .2);
+  pointer-events: none;
+}
+
+.decuno-home-footer__card--one {
+  top: 32%;
+  right: 5%;
+  background: #e83b35;
+  transform: rotate(14deg);
+}
+
+.decuno-home-footer__card--two {
+  bottom: 15%;
+  left: 4%;
+  color: #143c2a;
+  background: #ffcf32;
+  transform: rotate(-13deg);
+}
+
+.decuno-home-footer__card--three {
+  top: 20%;
+  left: 48%;
+  background: #087fbd;
+  transform: rotate(10deg);
+}
+
+/* Responsive */
+@media (max-width: 767px) {
+  .decuno-home-footer {
+    padding-top: 28px;
+  }
+
+  .decuno-home-footer__top-art {
+    height: 75px;
+  }
+
+  .decuno-home-footer__main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 30px;
+    padding: 25px 0 35px;
+  }
+
+  .decuno-home-footer__links {
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .decuno-home-footer__links a {
+    padding: 11px 12px;
+    font-size: 10px;
+  }
+
+  .decuno-home-footer__bottom {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .decuno-home-footer__card--three {
+    display: none;
+  }
+
+  .decuno-home-footer__burst--one {
+    left: auto;
+    right: 8%;
+    top: 30%;
+  }
+}
+
+/* =========================================
+   DECUNO PRIVACY PAGE
+========================================= */
+
+.decuno-privacy {
+  background: #fff8e7;
+  color: #202020;
+  font-family: "Nunito", sans-serif;
+}
+
+.decuno-privacy * {
+  box-sizing: border-box;
+}
+
+.decuno-privacy__breadcrumb {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 28px;
+  color: rgba(255, 255, 255, .8);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.decuno-privacy__breadcrumb a {
+  color: #fff;
+  text-decoration: none;
+  transition: color .2s ease;
+}
+
+.decuno-privacy__breadcrumb a:hover {
+  color: #ffcf32;
+}
+
+.decuno-privacy__breadcrumb span:nth-child(2) {
+  color: #ffcf32;
+  font-size: 15px;
+}
+
+.decuno-privacy__breadcrumb span:last-child {
+  color: #ffcf32;
+  font-weight: 800;
+}
+
+@media (max-width: 767px) {
+  .decuno-privacy__breadcrumb {
+    margin-bottom: 22px;
+    font-size: 11px;
+  }
+}
+
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.decuno-privacy__hero {
+  position: relative;
+  overflow: hidden;
+  padding: 45px 20px 48px;
+  text-align: center;
+  background: linear-gradient(135deg, #087fbd, #07528f);
+  border-bottom: 4px solid #202020;
+}
+
+.decuno-privacy__hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 750px;
+  margin: auto;
+}
+
+.decuno-privacy__eyebrow {
+  display: inline-block;
+  padding: 6px 13px;
+  margin-bottom: 13px;
+  border: 2px solid #202020;
+  border-radius: 30px;
+  background: #ffcf32;
+  color: #202020;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .8px;
+  box-shadow: 3px 3px 0 #202020;
+}
+
+.decuno-privacy__hero h1 {
+  margin: 0;
+  color: #fff;
+  font-family: "Fredoka", sans-serif;
+  font-size: clamp(36px, 5vw, 55px);
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 3px 3px 0 #202020;
+}
+
+.decuno-privacy__hero h1 span {
+  color: #ffcf32;
+}
+
+.decuno-privacy__hero-inner > p {
+  max-width: 550px;
+  margin: 12px auto 15px;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.decuno-privacy__updated {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px;
+  border: 2px solid #202020;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 3px 3px 0 #202020;
+  font-size: 11px;
+}
+
+.decuno-privacy__updated span {
+  color: #777;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.decuno-privacy__updated strong {
+  color: #202020;
+}
+
+
+/* =========================================
+   PRIVACY CONTENT
+========================================= */
+
+.decuno-privacy__content {
+  padding: 55px 20px 80px;
+  background:
+    radial-gradient(circle, rgba(8, 127, 189, .07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.decuno-privacy__layout {
+  max-width: 950px;
+  margin: auto;
+}
+
+.decuno-privacy__body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+
+/* =========================================
+   POLICY CARDS
+========================================= */
+
+.decuno-privacy__card {
+  position: relative;
+  padding: 27px 32px;
+  border: 2px solid #202020;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 5px 5px 0 #202020;
+  scroll-margin-top: 100px;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+
+.decuno-privacy__card:hover {
+  transform: translateY(-2px);
+  box-shadow: 7px 7px 0 #202020;
+}
+
+.decuno-privacy__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 12px;
+  border: 2px solid #202020;
+  border-radius: 8px;
+  background: #ffcf32;
+  color: #202020;
+  font-family: "Fredoka", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 #202020;
+}
+
+.decuno-privacy__card h2 {
+  margin: 0 0 13px;
+  color: #202020;
+  font-family: "Fredoka", sans-serif;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.decuno-privacy__card p {
+  margin: 0 0 12px;
+  color: #555;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.8;
+}
+
+.decuno-privacy__card p:last-child {
+  margin-bottom: 0;
+}
+
+.decuno-privacy__card ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 20px;
+  margin: 13px 0;
+}
+
+.decuno-privacy__card li {
+  padding-left: 4px;
+  color: #555;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+.decuno-privacy__card li::marker {
+  color: #e83b35;
+}
+
+.decuno-privacy__card li strong {
+  color: #202020;
+  font-weight: 900;
+}
+
+
+/* =========================================
+   CONTACT CARD
+========================================= */
+
+.decuno-privacy__card--contact {
+  background: #ffcf32;
+}
+
+.decuno-privacy__card--contact .decuno-privacy__number {
+  background: #e83b35;
+  color: #fff;
+}
+
+.decuno-privacy__contact-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 11px 17px;
+  margin-top: 17px;
+  border: 2px solid #202020;
+  border-radius: 7px;
+  background: #e83b35;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .5px;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 #202020;
+  transition: all .25s ease;
+}
+
+.decuno-privacy__contact-btn:hover {
+  background: #202020;
+  color: #fff;
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #202020;
+}
+
+.decuno-privacy__contact-btn span {
+  font-size: 16px;
+}
+
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 767px) {
+
+  .decuno-privacy__hero {
+    padding: 38px 16px 40px;
+  }
+
+  .decuno-privacy__hero h1 {
+    font-size: 40px;
+  }
+
+  .decuno-privacy__hero-inner > p {
+    font-size: 13px;
+  }
+
+  .decuno-privacy__content {
+    padding: 35px 15px 55px;
+  }
+
+  .decuno-privacy__card {
+    padding: 22px 20px;
+    box-shadow: 4px 4px 0 #202020;
+  }
+
+  .decuno-privacy__card h2 {
+    font-size: 22px;
+  }
+
+  .decuno-privacy__card p,
+  .decuno-privacy__card li {
+    font-size: 13px;
+  }
+
+}
+
+/* =========================================
+   DECUNO SUPPORT PAGE
+========================================= */
+
+.decuno-support {
+  overflow: hidden;
+  background: #fff8e7;
+  color: #202020;
+  font-family: "Nunito", sans-serif;
+}
+
+.decuno-support * {
+  box-sizing: border-box;
+}
+
+
+/* =========================================
+   HERO SECTION
+========================================= */
+
+.decuno-support__hero {
+  position: relative;
+  overflow: hidden;
+  padding: 38px 20px 55px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 12% 20%, rgba(255,255,255,.12), transparent 25%),
+    linear-gradient(135deg, #087fbd, #07528f);
+  border-bottom: 4px solid #202020;
+}
+
+.decuno-support__breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 30px;
+  color: rgba(255,255,255,.8);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.decuno-support__breadcrumb a {
+  color: #fff;
+  text-decoration: none;
+  transition: color .2s ease;
+}
+
+.decuno-support__breadcrumb a:hover {
+  color: #ffcf32;
+}
+
+.decuno-support__breadcrumb span:nth-child(2) {
+  color: #ffcf32;
+}
+
+.decuno-support__breadcrumb span:last-child {
+  color: #ffcf32;
+  font-weight: 800;
+}
+
+.decuno-support__hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 750px;
+  margin: auto;
+}
+
+.decuno-support__eyebrow {
+  display: inline-block;
+  padding: 7px 14px;
+  margin-bottom: 15px;
+  border: 2px solid #202020;
+  border-radius: 30px;
+  background: #ffcf32;
+  color: #202020;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .8px;
+  box-shadow: 3px 3px 0 #202020;
+}
+
+.decuno-support__hero h1 {
+  margin: 0;
+  color: #fff;
+  font-family: "Fredoka", sans-serif;
+  font-size: clamp(42px, 6vw, 65px);
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: 4px 4px 0 #202020;
+}
+
+.decuno-support__hero h1 span {
+  color: #ffcf32;
+}
+
+.decuno-support__hero-inner > p {
+  max-width: 540px;
+  margin: 15px auto 0;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+
+/* =========================================
+   SUPPORT CARDS SECTION
+========================================= */
+
+.decuno-support__content {
+  padding: 65px 20px 85px;
+  background:
+    radial-gradient(circle, rgba(8,127,189,.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.decuno-support__section-heading {
+  max-width: 650px;
+  margin: 0 auto 40px;
+  text-align: center;
+}
+
+.decuno-support__section-heading h2 {
+  margin: 0 0 12px;
+  color: #202020;
+  font-family: "Fredoka", sans-serif;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.decuno-support__section-heading h2 span {
+  color: #087fbd;
+}
+
+.decuno-support__section-heading p {
+  margin: 0;
+  color: #666;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.decuno-support__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  max-width: 1100px;
+  margin: auto;
+}
+
+
+/* =========================================
+   INDIVIDUAL CARDS
+========================================= */
+
+.decuno-support__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 28px 25px;
+  border: 2px solid #202020;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 5px 5px 0 #202020;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+
+.decuno-support__card:hover {
+  transform: translateY(-5px);
+  box-shadow: 8px 9px 0 #202020;
+}
+
+.decuno-support__card--blue {
+  background: #dff2ff;
+}
+
+.decuno-support__card--yellow {
+  background: #fff0b8;
+}
+
+.decuno-support__card--red {
+  background: #ffe0dd;
+}
+
+.decuno-support__icon {
+  display: grid;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  margin-bottom: 20px;
+  border: 2px solid #202020;
+  border-radius: 11px;
+  background: #fff;
+  color: #202020;
+  font-size: 25px;
+  box-shadow: 3px 3px 0 #202020;
+}
+
+.decuno-support__card-tag {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #555;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .8px;
+}
+
+.decuno-support__card h3 {
+  margin: 0 0 12px;
+  color: #202020;
+  font-family: "Fredoka", sans-serif;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.decuno-support__card p {
+  flex-grow: 1;
+  margin: 0 0 22px;
+  color: #555;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.75;
+}
+
+.decuno-support__card > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #202020;
+  color: #202020;
+  font-size: 14px;
+  font-weight: 900;
+  text-decoration: none;
+  transition: gap .2s ease;
+}
+
+.decuno-support__card > a:hover {
+  gap: 18px;
+}
+
+.decuno-support__card > a span {
+  font-size: 16px;
+}
+
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 991px) {
+
+  .decuno-support__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .decuno-support__card:last-child {
+    grid-column: 1 / -1;
+  }
+
+}
+
+
+@media (max-width: 767px) {
+
+  .decuno-support__hero {
+    padding: 32px 15px 45px;
+  }
+
+  .decuno-support__breadcrumb {
+    margin-bottom: 24px;
+    font-size: 11px;
+  }
+
+  .decuno-support__hero h1 {
+    font-size: 43px;
+  }
+
+  .decuno-support__hero-inner > p {
+    font-size: 13px;
+  }
+
+  .decuno-support__content {
+    padding: 45px 16px 60px;
+  }
+
+  .decuno-support__section-heading {
+    margin-bottom: 30px;
+  }
+
+  .decuno-support__section-heading h2 {
+    font-size: 30px;
+  }
+
+  .decuno-support__grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .decuno-support__card:last-child {
+    grid-column: auto;
+  }
+
+  .decuno-support__card {
+    padding: 24px;
+  }
+
+  .decuno-support__card p {
+    flex-grow: 0;
+    margin-bottom: 20px;
+  }
+
+}
+
+
+@media (max-width: 380px) {
+
+  .decuno-support__hero h1 {
+    font-size: 38px;
+  }
+
+  .decuno-support__card {
+    padding: 21px;
+  }
+
+}
