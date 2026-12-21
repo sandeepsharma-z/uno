@@ -5,6 +5,23 @@
 @import url('/css/style.css');
 
 #root { min-height: 100%; }
+.play-art {
+  width: min(100vw, 1920px);
+  aspect-ratio: 1920 / 942;
+  background: url("/images/play-fire-cards.png") center / contain no-repeat;
+  pointer-events: none;
+}
+@media (max-width: 768px) {
+  .play-art {
+    position: absolute;
+    top: 60px;
+    height: min(85vw, 430px);
+    background-size: auto 100%;
+    background-position: 27% center, 73% center;
+    background-image: url("/images/play-fire-cards.png"), url("/images/play-fire-cards.png");
+    mask-image: linear-gradient(to right, black, transparent 25% 75%, black);
+  }
+}
 .lobby-nxt2-invite-btn { white-space: nowrap; flex-shrink: 0; }
 .lobby-nxt2-invite-row .lobby-nxt2-invite-btn { width: auto; padding: 0 10px; }
 .lobby-nxt2-invite-row .lobby-nxt2-invite-btn span { display: inline; }

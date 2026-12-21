@@ -69,7 +69,9 @@ export function HomePage() {
 
   return <main className="hero">
     <div className="hero-bg" aria-hidden="true" /><div className="hero-vignette" aria-hidden="true" />
-    <div className="card-art-wrap" aria-hidden="true"><div className="card-art-float"><picture><source media="(max-width: 768px)" srcSet="/images/floating3-mobile.png" /><img src="/images/floating3.png" className="card-art" alt="" /></picture></div></div>
+    <div className="card-art-wrap" aria-hidden="true">
+      <div className="card-art-float play-art" />
+    </div>
     <div className="container hero-container">
       <header className="topbar"><a className="brand" href="/" aria-label="UnoBash home"><span className="brand-name">Uno<span> Bash</span></span></a><button className="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music" onClick={() => void toggleSound()}><span className="sound-icon"><i id="soundIcon" className={`ph ${soundOn ? "ph-speaker-high" : "ph-speaker-slash"}`} /></span><span id="soundText">{soundOn ? "Sound On" : "Sound Off"}</span></button></header>
       <section className="hero-content">
