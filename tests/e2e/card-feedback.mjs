@@ -47,15 +47,20 @@ try {
       assert.ok(pending);
       const route = pending;
       pending = undefined;
-      state.topCard = card;
+      state.activeColor = ["RED", "YELLOW", "GREEN", "BLUE", "GREEN", "YELLOW"][Number(card.id)];
+      state.topCard = card.color ? { ...card, color: state.activeColor } : card;
       state.version++;
       state.currentPlayerId = state.version % 2 ? "a" : "b";
-      const payload = { playerId: "b", topCard: card, activeColor: "RED", direction: -1 };
+      const payload = { playerId: "b", topCard: state.topCard, activeColor: state.activeColor, direction: -1 };
       if (card.kind === "DRAW_TWO") payload.draws = [{ playerId: "a", count: 2 }];
       await route.fulfill({ json: { snapshot, events: [{ type: "PLAY_CARD", eventId: String(state.version), payload }] } });
       const impact = page.locator(".game-card-impact--" + card.kind.toLowerCase().replaceAll("_", "-"));
       await impact.waitFor({ state: "attached", timeout: 3000 });
-      const face = faces[Number(card.id)].replace("black-", "red-");
+      const face = faces[Number(card.id)].replace(/^(black|red)/, state.activeColor.toLowerCase());
+      const ring = page.locator(".unomgb-x-turn-direction-orbit");
+      const tint = { RED: "rgb(255, 64, 88)", GREEN: "rgb(53, 213, 150)", BLUE: "rgb(61, 145, 255)", YELLOW: "rgb(255, 212, 59)" }[state.activeColor];
+      assert.ok(await ring.evaluate((el, color) => getComputedStyle(el, "::before").backgroundImage.includes(color), tint));
+      assert.equal(await ring.locator("span").first().evaluate(el => getComputedStyle(el).borderLeftColor), tint);
       assert.equal(await page.locator(".display-card img").getAttribute("src"), `/game-cards/${face}.svg`);
       const mine = state.currentPlayerId === "a";
       assert.equal(await turn.getAttribute("data-turn"), mine ? "mine" : "other");
@@ -65,7 +70,7 @@ try {
         await page.screenshot({ path: `test-output/turn-${width}-${state.version}.png`, clip: { x: 0, y: 0, width, height: 220 } });
       }
       assert.ok(await page.locator(".unomgb-x-log-panel li").first().textContent().then(s => s.includes("Ravi")));
-      if (!card.color) assert.equal(await page.locator(".chosen-color").textContent(), "RED");
+      if (!card.color) assert.equal(await page.locator(".chosen-color").textContent(), state.activeColor);
       if (card.kind === "DRAW_TWO") await page.locator(".game-flying-card.back").nth(1).waitFor({ timeout: 1500 });
       await impact.waitFor({ state: "detached", timeout: 2000 });
     }
