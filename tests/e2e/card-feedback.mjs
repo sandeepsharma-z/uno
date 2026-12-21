@@ -65,7 +65,9 @@ try {
       const mine = state.currentPlayerId === "a";
       assert.equal(await turn.getAttribute("data-turn"), mine ? "mine" : "other");
       assert.equal(await turn.locator("strong").textContent(), mine ? "Asha" : "Ravi");
-      assert.equal(await page.locator(".opponent.active").count(), mine ? 0 : 1);
+      assert.deepEqual(await page.locator(".opponent-meta strong").allTextContents(), ["Asha", "Ravi"]);
+      assert.equal(await page.locator(".opponent.active").getAttribute("data-player-id"), state.currentPlayerId);
+      assert.equal(await page.locator("[data-self=true] .opponent-meta small").innerText(), mine ? "Your turn" : "You");
       if (state.version === 2 || state.version === 3) {
         await page.screenshot({ path: `test-output/turn-${width}-${state.version}.png`, clip: { x: 0, y: 0, width, height: 220 } });
       }

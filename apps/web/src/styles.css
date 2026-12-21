@@ -99,6 +99,15 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
   object-fit: cover;
   pointer-events: none;
 }
+.unomgb-x-opponents .opponent-meta strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 769px) {
+  .unomgb-x-opponents {
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  }
+}
 .unomgb-x-turn-summary[data-turn], .opponent.active {
   --turn-light: #ffda53;
   --turn-halo: #ffbd3159;

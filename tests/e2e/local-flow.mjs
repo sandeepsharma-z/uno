@@ -115,6 +115,10 @@ try {
   const guestCards = await guest.locator(".hand .hand-card").count();
   const totalCards = hostCards + guestCards;
   for (const page of [host, guest]) {
+    const names = await page.locator(".opponent-meta strong").allTextContents();
+    if (names.length !== 2 || names[0] !== (page === host ? "E2E Host" : "E2E Guest") || new Set(names).size !== 2) {
+      throw new Error("Player list should include both players, with viewer first.");
+    }
     const label = await page.locator(".unomgb-x-pile-label").innerText();
     const remaining = Number(label.match(/\d+$/)?.[0]);
     if (remaining + totalCards + 1 !== 112) throw new Error("Opening deck count mismatch: " + label);
@@ -131,11 +135,11 @@ try {
   }
   await Promise.race([hostDraw.waitFor(), guestDraw.waitFor()]);
   const [draw, observer] = await hostDraw.count() ? [hostDraw, guest] : [guestDraw, host];
-  const previous = await observer.locator(".opponent-count span").textContent();
+  const previous = await observer.locator("[data-self=false] .opponent-count span").textContent();
   const actionStartedAt = Date.now();
   await draw.click();
   await observer.waitForFunction(count =>
-    Number(document.querySelector(".opponent-count span")?.textContent) > Number(count),
+    Number(document.querySelector("[data-self=false] .opponent-count span")?.textContent) > Number(count),
     previous, { timeout: 12000 });
   const syncLatencyMs = Date.now() - actionStartedAt;
   await Promise.all([host, guest].map(page =>
@@ -157,7 +161,7 @@ try {
       const accepting = await accept.count();
       const playing = !accepting && await playable.count();
       const passing = !playing && await pass.count();
-      const before = await peer.locator(".opponent-count span").textContent();
+      const before = await peer.locator("[data-self=false] .opponent-count span").textContent();
       const button = accepting ? accept : playing ? playable : passing ? pass : actor.locator(".unomgb-x-draw-pile");
       const wild = playing && await playable.evaluate(el => el.classList.contains("wild"));
       console.log("turn", index, actor === host ? "host" : "guest", await button.textContent({timeout:3000}));
@@ -170,7 +174,7 @@ try {
       const choice = actor.locator(".color-choice").first();
       if (wild) await choice.click();
       if (passing) await peer.locator(".unomgb-x-hand-zone.active-turn").waitFor();
-      else await peer.waitForFunction(n => document.querySelector(".opponent-count span")?.textContent !== n, before);
+      else await peer.waitForFunction(n => document.querySelector("[data-self=false] .opponent-count span")?.textContent !== n, before);
       const peerMs = Date.now() - start;
       console.log({ action: accepting ? "accept" : playing ? "play" : passing ? "pass" : "draw", peerMs, actorMs: await response });
     }
