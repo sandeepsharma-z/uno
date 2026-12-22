@@ -23,7 +23,7 @@ try {
         round = playCard(round, { ...req.postDataJSON().payload, playerId: "a" });
       }
       const state = projectRoundForPlayer(round, "a");
-      state.players.forEach(p => p.displayName = p.id === "a" ? "Test" : "Ayush Mehta");
+      state.players.forEach(p => p.displayName = ({a:"Test", b:"Ayush Mehta", c:"Ravi", d:"Asha"})[p.id]);
       await route.fulfill({ json: { match: { id: "test", roomId: "r", hostPlayerId: "a" }, round: { number: 1, state } } });
     });
     await page.goto((process.env.E2E_BASE_URL ?? "http://localhost:4186") + "/game/test");
@@ -38,7 +38,8 @@ try {
       ...button.getBoundingClientRect().toJSON(), radius: getComputedStyle(button).borderRadius,
     })));
     assert.equal(tiles.length, 4);
-    assert.ok(tiles.every(t => t.radius === "0px" && t.width === t.height && t.width >= 60));
+    assert.ok(tiles.every(t => t.width > t.height && t.height >= 54));
+    assert.deepEqual(await picker.locator(".color-choice").allTextContents(), ["Red", "Yellow", "Green", "Blue"]);
     const [red, yellow, green, blue] = tiles;
     assert.ok(red.y === yellow.y && green.y === blue.y && red.bottom < green.y);
     assert.ok(red.x === green.x && yellow.x === blue.x && red.right < yellow.x);
@@ -52,6 +53,21 @@ try {
     const box = await modal.boundingBox();
     assert.ok(box.width <= 441 && box.width < width && Math.abs(box.x + box.width / 2 - width / 2) < 3);
     assert.ok(await page.locator("#restartButton").isVisible());
-    console.log(width, "Reverse, Wild color selection and winner passed");
+    round = createRound(["a", "b", "c", "d"]);
+    Object.assign(round, { phase: "AWAITING_PLAY", currentPlayerIndex: 3, direction: 1,
+      activeColor: "RED", discardPile: [pick("NUMBER", "RED")] });
+    const reds = deck.filter(c => c.kind === "NUMBER" && c.color === "RED");
+    round.players.forEach((p, i) => p.hand = [reds[i + 1]]);
+    round = playCard(round, {playerId:"d", cardId:reds[4].id});
+    await page.reload();
+    await page.locator(".hand-card:enabled").click();
+    await page.getByText(/You finished #2/).waitFor({timeout:4000});
+    assert.equal(await modal.count(), 0);
+    round = playCard(round, {playerId:"b", cardId:reds[2].id});
+    await page.reload();
+    await modal.waitFor({timeout:4000});
+    assert.deepEqual(round.finishOrder, ["d","a","b"]);
+    assert.deepEqual(await modal.locator(".rank-player").allTextContents(), ["Asha","Test","Ayush Mehta"]);
+    console.log(width, "Reverse, Wild color selection, spectating and podium passed");
   }));
 } finally { await browser.close(); }

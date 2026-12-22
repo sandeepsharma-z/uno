@@ -131,6 +131,53 @@ describe("playability", () => {
   });
 });
 
+describe("podium", () => {
+  function race(n: number) {
+    const state = createRound(Array.from({length: n}, (_, i) => String(i)));
+    Object.assign(state, { phase: "AWAITING_PLAY", currentPlayerIndex: 0, activeColor: "RED", direction: 1,
+      discardPile: [card("top", "RED", "NUMBER", 0)] });
+    state.players.forEach(p => p.hand = [card(p.id, "RED", "NUMBER", 1)]);
+    return state;
+  }
+  for (let n = 2; n <= 10; n++) {
+    it(`locks the podium in play order for ${n} seats`, () => {
+      let state = race(n);
+      state.currentPlayerIndex = n - 1;
+      for (let i = 0; i < Math.min(3, n - 1); i++) {
+        expect(state.winnerId).toBeNull();
+        const id = String((n - 1 + i) % n);
+        state = playCard(state, {playerId: id, cardId: id});
+      }
+      expect(state.phase).toBe("FINISHED");
+      expect(state.winnerId).toBe(String(n - 1));
+      expect(projectRoundForPlayer(state, "0").finishOrder).toEqual([String(n - 1), "0", "1"].slice(0, n));
+    });
+  }
+  it("keeps finishers out of the shuffle and two-player reverse", () => {
+    let state = race(3);
+    state.players[1]!.hand.push({...card("s", null, "WILD"), wildVariant: "SHUFFLE"});
+    state.players[2]!.hand.push(card("extra", "RED", "SKIP"));
+    state = playCard(state, {playerId:"0", cardId:"0"});
+    const shuffled = playCard(state, {playerId:"1", cardId:"s", chosenColor:"GREEN"});
+    expect(shuffled.players.map(p => p.hand.length)).toEqual([0,1,2]);
+    state.players[1]!.hand[0] = card("r","RED","REVERSE");
+    expect(playCard(state, {playerId:"1",cardId:"r"}).currentPlayerIndex).toBe(1);
+  });
+  it("skips a finisher after a penalty and waits for third place to resolve", () => {
+    let state = race(5);
+    state.players[0]!.hand = [card("two","RED","DRAW_TWO")];
+    state.players[3]!.hand = [card("four",null,"WILD_DRAW_FOUR")];
+    state = playCard(state, {playerId:"0",cardId:"two"});
+    state = drawCard(state, "1");
+    state = playCard(state, {playerId:"2",cardId:"2"});
+    state = playCard(state, {playerId:"3",cardId:"four",chosenColor:"BLUE"});
+    expect(state.winnerId).toBeNull();
+    state = acceptWildDrawFour(state, "4");
+    expect(state.finishOrder).toEqual(["0","2","3"]);
+    expect(state.winnerId).toBe("0");
+  });
+});
+
 describe("turn actions", () => {
   it("plays a matching card and opens an UNO catch window", () => {
     const next = playCard(fixture(), { playerId: "p1", cardId: "red-3" });

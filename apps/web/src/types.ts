@@ -71,6 +71,7 @@ export interface GameSnapshot {
       drawnCardId: string | null;
       pendingDrawAmount: number;
       pendingDrawKind: "DRAW_TWO" | null;
+      finishOrder?: string[];
       winnerId: string | null;
       version: number;
       rules: { startingHandSize: number; stacking: boolean; sevenZero: boolean; jumpIn: boolean };

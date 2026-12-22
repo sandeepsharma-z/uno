@@ -31,7 +31,7 @@ try {
       const stack = deck.filter(c => c.kind === kind);
       const spare = deck.filter(c => c.kind === "NUMBER" && c.color === "RED");
       round = createRound(["A", "B", "C"], rules);
-      Object.assign(round, { phase: "AWAITING_PLAY", activeColor: "RED", currentPlayerIndex: 0,
+      Object.assign(round, { phase: "AWAITING_PLAY", activeColor: "RED", currentPlayerIndex: 0, direction: 1,
         discardPile: [spare[0]], drawPile: deck.filter(c => c.color === "GREEN" && c.kind === "NUMBER") });
       round.players[0].hand = [stack[0], spare[1]];
       round.players[1].hand = [stack[1], spare[2]];

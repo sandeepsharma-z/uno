@@ -91,7 +91,7 @@ function Table() {
 
   const me = useMemo(() => game?.round.state.players.find((player) => player.hand), [game]);
   const state = game?.round.state;
-  const isMyTurn = Boolean(me && state?.currentPlayerId === me.id);
+  const isMyTurn = Boolean(me && !state?.winnerId && state?.currentPlayerId === me.id);
 
   useEffect(() => { if (!state?.currentPlayerId || !me) return; if (previousTurn.current && previousTurn.current !== state.currentPlayerId) { const mine = state.currentPlayerId === me.id; playGameSound(mine ? "turn-mine" : "turn-other"); if (mine) gameVibrate([45, 35, 80]); } previousTurn.current = state.currentPlayerId; }, [state?.currentPlayerId, me?.id]);
   useEffect(() => { if (!state?.winnerId || celebratedWinner.current === state.winnerId) return; celebratedWinner.current = state.winnerId; playGameSound("win"); celebrateWinner(); }, [state?.winnerId]);
@@ -123,7 +123,7 @@ function Table() {
     if (state.pendingDrawAmount) return state.rules.stacking && card.kind === state.pendingDrawKind;
     return card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR" || card.color === state.activeColor || sameFace;
   }
-  function selectCard(card: Card) { if (!isPlayable(card) || busy) return; if (state?.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) setSwapCard(card); else if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") setWildCard(card); else void act("play-card", { cardId: card.id }); }
+  function selectCard(card: Card) { if (!isPlayable(card) || busy) return; if (me?.cardCount !== 1 && state?.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) setSwapCard(card); else if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") setWildCard(card); else void act("play-card", { cardId: card.id }); }
   async function restart() { setBusy(true); setError(""); try { const next = await restartMatch(matchId); navigate(`/game/${next.matchId}`, { replace: true }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not restart the game."); } finally { setBusy(false); } }
 
   if (!game || !state || !me) return <TableLoader label="Dealing the cards" error={error} />;
@@ -133,18 +133,23 @@ function Table() {
   const ringColor = state.topCard.color ?? state.activeColor;
   const fourAmount = state.pendingWildFour?.amount ?? 4;
   const canStack = hand.some(card => card.kind === (state.pendingWildFour ? "WILD_DRAW_FOUR" : "DRAW_TWO") && isPlayable(card));
+  const order = state.finishOrder ?? [];
+  const place = order.indexOf(me.id) + 1;
+  const podium = order.length ? order.map(id => state.players.find(p => p.id === id)!)
+    : [...state.players].sort((a, b) => a.cardCount - b.cardCount).slice(0, 3);
   const opponents = state.players.filter((player) => player.id !== me.id);
   const turnPlayer = state.players.find((player) => player.id === state.currentPlayerId);
 
   return <main className="unomgb-x-game-shell">
     <div className="unobsh-m-gboard-bg" /><div className="unobsh-m-gboard-bg-overlay" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-one" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-two" />
     <div className="container-fluid unobsh-m-gboard-page">
-      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => window.location.assign("/")}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" onClick={() => void toggleSound()}>{soundOn ? "Sound On" : "Sound"}</button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}>Catch UNO</button>}</div></header>
+      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => window.location.assign("/")}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" onClick={() => void toggleSound()}>{soundOn ? "Sound On" : "Sound"}</button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}>Catch UNO</button>}</div></header>
       <section className="unomgb-x-opponents" aria-label="Players">
         {[me, ...opponents].map(player => {
           const self = player.id === me.id;
           const active = !state.winnerId && player.id === state.currentPlayerId;
-          const status = self ? (active ? "Your turn" : "You")
+          const rank = order.indexOf(player.id) + 1;
+          const status = rank ? (self ? "You - " : "") + "#" + rank : self ? (active ? "Your turn" : "You")
             : !player.connected ? "Reconnecting" : active ? "Playing" : "Online";
           return (
             <article key={player.id} data-player-id={player.id} data-self={self}
@@ -162,7 +167,9 @@ function Table() {
       <section className="unomgb-x-board"><div className="unomgb-x-pile-wrap"><button className="unomgb-x-draw-pile" type="button" disabled={!isMyTurn || busy || state.phase !== "AWAITING_PLAY" || Boolean(state.drawnCardId)} onClick={() => void act("draw-card")} aria-label="Draw card" /><span className="unomgb-x-pile-label">DRAW CARDS · {state.drawPileCount}</span></div><div className={`unomgb-x-center-stack ${ringColor ? "turn-" + ringColor.toLowerCase() : ""} ${state.direction === 1 ? "direction-clockwise" : "direction-counter"}`}><div className="unomgb-x-turn-direction-orbit" aria-hidden="true"><span /><span /><span /><span /></div><div className={`card ${cardColor(state.topCard)} display-card`}><CardContents card={state.topCard} selectedColor={state.activeColor} /></div>{!state.topCard.color && state.activeColor && <span className={"chosen-color " + state.activeColor.toLowerCase()}>{state.activeColor}</span>}<div className="unomgb-x-state-pills hidden"><span className={`pill ${state.activeColor?.toLowerCase()}`}>Active: {state.activeColor ?? "Choose"}</span><span>{isMyTurn ? "Your turn" : `${turnPlayer?.displayName}'s turn`}</span></div></div><aside className="unomgb-x-log-panel"><h2>Logs</h2><ul>{logs.map((log, index) => <li key={`${log}-${index}`}>{log}</li>)}</ul></aside></section>
 
       <section className={`unomgb-x-hand-zone ${isMyTurn ? "active-turn" : ""}`}><div className="unomgb-x-panel-heading"><h2>You <span>{me.displayName}</span></h2><div className="unomgb-x-hand-heading-actions"><span>{me.cardCount} cards</span>{state.drawnCardId && <button className="unomgb-x-icon-button unomgb-x-pass-button" onClick={() => void act("end-turn")}>Pass</button>}<button className="unomgb-x-icon-button unomgb-x-hand-view-toggle" type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? "Fit" : "Grid"}</button></div></div>
-        {state.pendingWildFour?.targetPlayerId === me.id ? (
+        {place ? (
+          <p className="unomgb-x-hand-status" role="status">You finished #{place}. Watching the remaining players.</p>
+        ) : state.pendingWildFour?.targetPlayerId === me.id ? (
           <div className="wild-choice" role="group" aria-label="Wild Draw Four">
             <div className="wild-choice-info">
               <img src="/game-cards/black-wild-draw-4.svg" alt="" />
@@ -202,7 +209,7 @@ function Table() {
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
         <h2 id="winnerTitle">{state.winnerId === me.id ? "You won!" : (state.players.find(p => p.id === state.winnerId)?.displayName ?? "Player") + " won!"}</h2>
         <div className="ranking-list">
-          {[...state.players].sort((a, b) => a.cardCount - b.cardCount).map((player, index) =>
+          {podium.map((player, index) =>
             <div key={player.id}>
               <span className="rank-number">{index + 1}</span>
               <strong className="rank-player" title={player.displayName}>{player.displayName}</strong>
@@ -216,7 +223,7 @@ function Table() {
     </div>}
     {state.phase === "AWAITING_OPENING_COLOR" && isMyTurn && <ColorModal title="Choose a color" choose={(color) => void act("choose-opening-color", { color })} />}
     {wildCard && isPlayable(wildCard) && <ColorModal cancel={() => setWildCard(null)} title={wildCard.wildVariant === "SHUFFLE" ? "Shuffle hands - choose a color" : "Choose a color"} choose={(color) => { const selected = wildCard; setWildCard(null); void act("play-card", { cardId: selected.id, chosenColor: color }); }} />}
-    {swapCard && <div className="unomgb-x-modal-backdrop"><div className="modal"><h2>Swap hands with</h2><div className="winner-actions">{opponents.map((player) => <button className="primary-button" key={player.id} onClick={() => { const selected = swapCard; setSwapCard(null); void act("play-card", { cardId: selected.id, targetPlayerId: player.id }); }}>{player.displayName}</button>)}</div></div></div>}
+    {swapCard && <div className="unomgb-x-modal-backdrop"><div className="modal"><h2>Swap hands with</h2><div className="winner-actions">{opponents.filter(p => !order.includes(p.id)).map((player) => <button className="primary-button" key={player.id} onClick={() => { const selected = swapCard; setSwapCard(null); void act("play-card", { cardId: selected.id, targetPlayerId: player.id }); }}>{player.displayName}</button>)}</div></div></div>}
   </main>;
 
   function handleEventEffect(type: string, payload: Record<string, unknown>) {
@@ -276,12 +283,12 @@ function Table() {
 
 function ColorModal({ title, choose, cancel }: { title: string; choose: (color: CardColor) => void; cancel?: () => void }) {
   return <div id="colorModal" className="unomgb-x-modal-backdrop">
-    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="colorTitle" onKeyDown={e => { if (e.key === "Escape") cancel?.(); }}>
+    <div className="modal color-sheet" role="dialog" aria-modal="true" aria-labelledby="colorTitle" onKeyDown={e => { if (e.key === "Escape") cancel?.(); }}>
       <h2 id="colorTitle">{title}</h2>
       <div className="color-options">{colors.map(color =>
-        <button key={color} className={"color-choice " + color.toLowerCase()} type="button" onClick={() => choose(color)} aria-label={color} title={color} />
+        <button key={color} className={"color-choice " + color.toLowerCase()} type="button" onClick={() => choose(color)} aria-label={color} title={color}>{color[0]}{color.slice(1).toLowerCase()}</button>
       )}</div>
-      {cancel && <button className="color-cancel" onClick={cancel}>Cancel</button>}
+      {cancel && <button className="color-cancel" aria-label="Cancel" onClick={cancel}>&times;</button>}
     </div>
   </div>;
 }

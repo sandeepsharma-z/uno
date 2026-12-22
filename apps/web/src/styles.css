@@ -56,14 +56,46 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
 #winnerModal .ranking-list .rank-cards { font-size: 12px; color: #c4d2eb; }
 #winnerModal .ranking-list .rank-player { font-size: 14px; }
 #winnerModal .modal-home-button { color: #e0ebff; }
+#colorModal .modal.color-sheet {
+  width: min(510px, 100%) !important;
+  padding: clamp(25px, 7vw, 36px) !important;
+  background: linear-gradient(135deg, #fff096, #f5edb7 42%, #c3dcf5) !important;
+  border: 5px solid #292942 !important;
+  border-radius: 8px !important;
+  box-shadow: 10px 10px 0 #101433db !important;
+  outline: 2px dashed #49435445;
+  outline-offset: -17px;
+  overflow: auto !important;
+  max-height: calc(100dvh - 40px);
+}
+#colorModal #colorTitle {
+  color: #302938;
+  font: 1000 clamp(25px, 7.2vw, 42px)/1.08 "Nunito Sans", sans-serif;
+  text-align: left;
+  margin: 0 18px 16px 0;
+  text-shadow: 1px 2px #fff;
+}
 #colorModal .color-options {
   display: grid;
-  grid-template-columns: repeat(2, clamp(60px, 18vw, 76px));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(10px, 3vw, 14px);
 }
-#colorModal .color-choice { width: 100%; height: auto; min-height: 0; aspect-ratio: 1; }
-#colorModal .color-choice, #colorModal .color-choice::before { border-radius: 0; }
-.color-cancel { display: block; background: transparent; border: 0; color: #dceaff; margin: 18px auto 0; font-weight: 700; padding: 6px 20px; }
+#colorModal .color-choice {
+  width: 100%; height: auto; min-height: 54px; aspect-ratio: 2.55;
+  color: white; font-size: clamp(16px, 4.5vw, 21px); font-weight: 900;
+  border: clamp(5px, 1.4vw, 7px) solid #fffafa; border-radius: 12px;
+  box-shadow: 0 3px 5px #20204122, inset 0 0 18px #ffffff30;
+}
+#colorModal .color-choice::before { content: none; }
+#colorModal .color-choice.red { background: #ff193c; }
+#colorModal .color-choice.yellow { background: #ffcb0b; color: #583800; }
+#colorModal .color-choice.green { background: #18a557; }
+#colorModal .color-choice.blue { background: #174fee; }
+#colorModal .color-cancel {
+  position: absolute; top: 17px; right: 17px; z-index: 3;
+  width: 36px; height: 36px; padding: 0; background: transparent;
+  border: 0; color: #302938; font-size: 26px; font-weight: 900;
+}
 body:has(#winnerModal) .game-confetti { opacity: .35; }
 .winner-actions { display: grid; gap: 10px; margin-top: 18px; }
 .unomgb-x-pass-button { min-height: 34px; padding: 6px 12px; border: 1px solid rgba(24,185,217,.45); border-radius: 9px; color: white; background: rgba(10,52,101,.88); font-weight: 900; }

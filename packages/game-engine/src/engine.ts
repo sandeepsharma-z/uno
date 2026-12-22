@@ -38,9 +38,19 @@ function playerIndexById(state: RoundState, playerId: string): number {
   return index;
 }
 
+function activeSeats(state: RoundState) {
+  return state.players.flatMap((p, i) => state.finishOrder?.includes(p.id) ? [] : [i]);
+}
+
 function moveIndex(state: RoundState, start: number, steps = 1): number {
-  const length = state.players.length;
-  return ((start + state.direction * steps) % length + length) % length;
+  const n = state.players.length;
+  let seat = start;
+  for (let left = Math.abs(steps); left > 0; left--) {
+    do {
+      seat = (seat + state.direction * Math.sign(steps) + n) % n;
+    } while (state.finishOrder?.includes(state.players[seat]!.id));
+  }
+  return seat;
 }
 
 function drawOne(state: RoundState): CardInstance {
@@ -84,15 +94,24 @@ function assertCanAct(state: RoundState, playerId: string): number {
 function finishIfWinner(state: RoundState, playerId: string): boolean {
   const player = state.players.find((candidate) => candidate.id === playerId)!;
   if (player.hand.length > 0) return false;
-  state.winnerId = playerId;
-  state.phase = "FINISHED";
+  const order = state.finishOrder ??= [];
+  if (!order.includes(playerId)) order.push(playerId);
+  const remaining = activeSeats(state);
+  if (remaining.length === 1 && order.length < 3) order.push(state.players[remaining[0]!]!.id);
+  if (order.length >= Math.min(3, state.players.length)) {
+    state.winnerId = order[0]!;
+    state.phase = "FINISHED";
+    state.unoCatchWindow = null;
+  } else if (!remaining.includes(state.currentPlayerIndex)) {
+    state.currentPlayerIndex = moveIndex(state, state.currentPlayerIndex);
+  }
   return true;
 }
 
 function finishAfterPenalty(state: RoundState, firstOut: string | null): void {
   if (!firstOut || finishIfWinner(state, firstOut)) return;
   // A stack can come back around to the first player who emptied their hand.
-  const other = state.players.find(p => !p.hand.length);
+  const other = state.players.find(p => !p.hand.length && !state.finishOrder?.includes(p.id));
   if (other) finishIfWinner(state, other.id);
 }
 
@@ -161,6 +180,7 @@ export function createRound(
     pendingDrawAmount: 0,
     pendingDrawKind: null,
     pendingDrawWinnerId: null,
+    finishOrder: [],
     winnerId: null,
     version: 1,
     rules,
@@ -252,20 +272,24 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
     next.activeColor = card.color;
   }
 
-  if (next.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) {
+  if (player.hand.length && next.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) {
     if (!input.targetPlayerId) throw new GameRuleError("SWAP_TARGET_REQUIRED", "Choose a player for the seven-card swap.");
     const targetIndex = playerIndexById(next, input.targetPlayerId);
-    if (targetIndex === playerIndex) throw new GameRuleError("INVALID_SWAP_TARGET", "Choose another player.");
+    if (targetIndex === playerIndex || next.finishOrder?.includes(input.targetPlayerId)) throw new GameRuleError("INVALID_SWAP_TARGET", "Choose another active player.");
     [player.hand, next.players[targetIndex]!.hand] = [next.players[targetIndex]!.hand, player.hand];
   }
-  if (next.rules.sevenZero && card.kind === "NUMBER" && card.value === 0) {
+  if (player.hand.length && next.rules.sevenZero && card.kind === "NUMBER" && card.value === 0) {
     const hands = next.players.map((item) => item.hand);
-    next.players.forEach((item, index) => { item.hand = hands[moveIndex(next, index, -1)]!; });
+    for (const i of activeSeats(next)) next.players[i]!.hand = hands[moveIndex(next, i, -1)]!;
   }
 
-  const pendingWinnerId = player.hand.length === 0 ? player.id : null;
+  const out = player.hand.length === 0;
+  const seats = activeSeats(next);
+  // Only the final podium place needs to wait for a draw penalty to resolve.
+  const defer = seats.length === 2 || (next.finishOrder?.length ?? 0) >= 2;
+  const pendingWinnerId = out && defer ? player.id : null;
 
-  if (card.wildVariant === "SHUFFLE" && !pendingWinnerId) {
+  if (card.wildVariant === "SHUFFLE" && !out) {
     const cards = shuffleDeck(next.players.flatMap(p => p.hand));
     next.unoCatchWindow = null;
     for (const p of next.players) {
@@ -273,7 +297,8 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
       p.hasCalledUno = false;
     }
     // Deal to the left first, then resume play in the current direction.
-    cards.forEach((item, i) => next.players[(playerIndex + 1 + i) % next.players.length]!.hand.push(item));
+    const first = seats.indexOf(playerIndex) + 1;
+    cards.forEach((item, i) => next.players[seats[(first + i) % seats.length]!]!.hand.push(item));
   }
 
   switch (card.kind) {
@@ -282,7 +307,7 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
       break;
     case "REVERSE":
       next.direction = next.direction === 1 ? -1 : 1;
-      next.currentPlayerIndex = next.players.length === 2
+      next.currentPlayerIndex = seats.length === 2
         ? playerIndex
         : moveIndex(next, playerIndex);
       break;
@@ -318,7 +343,8 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   }
 
   next.version += 1;
-  if (card.kind !== "WILD_DRAW_FOUR" && !(card.kind === "DRAW_TWO" && next.rules.stacking) && pendingWinnerId) finishIfWinner(next, pendingWinnerId);
+  const penalty = card.kind === "WILD_DRAW_FOUR" || (card.kind === "DRAW_TWO" && next.rules.stacking);
+  if (out && !(penalty && defer)) finishIfWinner(next, player.id);
   return next;
 }
 
@@ -378,6 +404,7 @@ export function callUno(state: RoundState, playerId: string): RoundState {
 
 export function catchUno(state: RoundState, catchingPlayerId: string): RoundState {
   const next = cloneState(state);
+  if (next.finishOrder?.includes(catchingPlayerId)) throw new GameRuleError("UNO_CATCH_NOT_AVAILABLE", "Finished players are spectating.");
   const targetId = next.unoCatchWindow?.targetPlayerId;
   if (!targetId) throw new GameRuleError("UNO_CATCH_NOT_AVAILABLE", "There is no player to catch.");
   if (targetId === catchingPlayerId) throw new GameRuleError("CANNOT_CATCH_SELF", "A player cannot catch themselves.");
@@ -465,6 +492,7 @@ export function projectRoundForPlayer(state: RoundState, viewerId: string): Roun
     drawnCardId: state.drawnCardId,
     pendingDrawAmount: state.pendingDrawAmount ?? 0,
     pendingDrawKind: state.pendingDrawKind ?? null,
+    finishOrder: [...(state.finishOrder ?? [])],
     winnerId: state.winnerId,
     version: state.version,
     rules: state.rules,

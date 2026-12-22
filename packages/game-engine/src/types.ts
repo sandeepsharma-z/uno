@@ -65,6 +65,7 @@ export interface RoundState {
   pendingDrawAmount: number;
   pendingDrawKind: "DRAW_TWO" | null;
   pendingDrawWinnerId: string | null;
+  finishOrder?: string[];
   winnerId: string | null;
   version: number;
   rules: EngineRules;
@@ -101,6 +102,7 @@ export interface RoundProjection {
   drawnCardId: string | null;
   pendingDrawAmount: number;
   pendingDrawKind: "DRAW_TWO" | null;
+  finishOrder: string[];
   winnerId: string | null;
   version: number;
   rules: EngineRules;
