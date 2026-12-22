@@ -12,7 +12,7 @@ import type {
 
 const DEFAULT_RULES: EngineRules = {
   startingHandSize: 7,
-  stacking: false,
+  stacking: true,
   sevenZero: false,
   jumpIn: false,
 };
@@ -87,6 +87,13 @@ function finishIfWinner(state: RoundState, playerId: string): boolean {
   state.winnerId = playerId;
   state.phase = "FINISHED";
   return true;
+}
+
+function finishAfterPenalty(state: RoundState, firstOut: string | null): void {
+  if (!firstOut || finishIfWinner(state, firstOut)) return;
+  // A stack can come back around to the first player who emptied their hand.
+  const other = state.players.find(p => !p.hand.length);
+  if (other) finishIfWinner(state, other.id);
 }
 
 export function isCardPlayable(
@@ -193,7 +200,9 @@ export function chooseOpeningColor(state: RoundState, playerId: string, color: C
 export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   const next = cloneState(state);
   if (next.phase === "FINISHED") throw new GameRuleError("ROUND_FINISHED", "The round is finished.");
-  if (next.phase !== "AWAITING_PLAY") throw new GameRuleError("INVALID_PHASE", "The round is waiting for another decision.");
+  const four = next.phase === "AWAITING_WILD_FOUR_RESPONSE" && next.rules.stacking
+    ? assertWildFourTarget(next, input.playerId) : null;
+  if (next.phase !== "AWAITING_PLAY" && !four) throw new GameRuleError("INVALID_PHASE", "The round is waiting for another decision.");
   const playerIndex = playerIndexById(next, input.playerId);
   const isJumpIn = playerIndex !== next.currentPlayerIndex;
   if (isJumpIn && (!next.rules.jumpIn || next.pendingDrawAmount > 0)) {
@@ -205,6 +214,9 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   if (handIndex === -1) throw new GameRuleError("CARD_NOT_OWNED", "The card is not in this player's hand.");
 
   const card = player.hand[handIndex]!;
+  if (four && card.kind !== "WILD_DRAW_FOUR") {
+    throw new GameRuleError("STACK_REQUIRED", "Stack another +4 or respond to the penalty.");
+  }
   if (isJumpIn && !exactCardMatch(card, topCard(next))) {
     throw new GameRuleError("OUT_OF_TURN", "Jump-In requires an identical card.");
   }
@@ -228,7 +240,7 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   player.hand.splice(handIndex, 1);
   next.discardPile.push(card);
   next.drawnCardId = null;
-  player.hasCalledUno = player.hand.length === 1 && input.callUno === true;
+  player.hasCalledUno = player.hand.length === 1 && (player.hasCalledUno || input.callUno === true);
 
   if (player.hand.length === 1 && !player.hasCalledUno) {
     next.unoCatchWindow = { targetPlayerId: player.id };
@@ -279,7 +291,7 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
       if (next.rules.stacking) {
         next.pendingDrawAmount = (next.pendingDrawAmount ?? 0) + 2;
         next.pendingDrawKind = "DRAW_TWO";
-        next.pendingDrawWinnerId = pendingWinnerId;
+        next.pendingDrawWinnerId ??= pendingWinnerId;
         next.currentPlayerIndex = targetIndex;
       } else {
         drawMany(next, targetIndex, 2);
@@ -291,11 +303,12 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
       const targetIndex = moveIndex(next, playerIndex);
       next.currentPlayerIndex = targetIndex;
       next.pendingWildFour = {
+        amount: four ? (four.amount ?? 4) + 4 : 4,
         playedByPlayerId: player.id,
         targetPlayerId: next.players[targetIndex]!.id,
         wasLegal: wildFourWasLegal,
         chosenColor: input.chosenColor!,
-        pendingWinnerId,
+        pendingWinnerId: four?.pendingWinnerId ?? pendingWinnerId,
       };
       next.phase = "AWAITING_WILD_FOUR_RESPONSE";
       break;
@@ -323,7 +336,7 @@ export function drawCard(state: RoundState, playerId: string): RoundState {
     next.pendingDrawWinnerId = null;
     next.currentPlayerIndex = moveIndex(next, playerIndex);
     next.version += 1;
-    if (pendingWinnerId) finishIfWinner(next, pendingWinnerId);
+    finishAfterPenalty(next, pendingWinnerId);
     return next;
   }
 
@@ -355,11 +368,10 @@ export function endTurnAfterDraw(state: RoundState, playerId: string): RoundStat
 export function callUno(state: RoundState, playerId: string): RoundState {
   const next = cloneState(state);
   const player = next.players[playerIndexById(next, playerId)]!;
-  if (player.hand.length !== 1 || next.phase === "FINISHED") {
-    throw new GameRuleError("UNO_NOT_AVAILABLE", "UNO can be called only with one card remaining.");
+  if (player.hand.length !== 2 || player.hasCalledUno || next.phase === "FINISHED") {
+    throw new GameRuleError("UNO_NOT_AVAILABLE", "Call UNO once when you have two cards, before playing.");
   }
   player.hasCalledUno = true;
-  if (next.unoCatchWindow?.targetPlayerId === playerId) next.unoCatchWindow = null;
   next.version += 1;
   return next;
 }
@@ -388,17 +400,18 @@ function assertWildFourTarget(state: RoundState, playerId: string): NonNullable<
 }
 
 function completeWildFour(state: RoundState, pendingWinnerId: string | null): void {
+  closeExpiredUnoWindow(state);
   const targetIndex = state.currentPlayerIndex;
   state.currentPlayerIndex = moveIndex(state, targetIndex);
   state.pendingWildFour = null;
   state.phase = "AWAITING_PLAY";
-  if (pendingWinnerId) finishIfWinner(state, pendingWinnerId);
+  finishAfterPenalty(state, pendingWinnerId);
 }
 
 export function acceptWildDrawFour(state: RoundState, playerId: string): RoundState {
   const next = cloneState(state);
   const pending = assertWildFourTarget(next, playerId);
-  drawMany(next, next.currentPlayerIndex, 4);
+  drawMany(next, next.currentPlayerIndex, pending.amount ?? 4);
   completeWildFour(next, pending.pendingWinnerId);
   next.version += 1;
   return next;
@@ -408,6 +421,7 @@ export function challengeWildDrawFour(state: RoundState, playerId: string): Roun
   const next = cloneState(state);
   const pending = assertWildFourTarget(next, playerId);
 
+  if (pending.amount > 4) throw new GameRuleError("INVALID_PHASE", "A stacked +4 cannot be challenged.");
   if (pending.wasLegal) {
     drawMany(next, next.currentPlayerIndex, 6);
   } else {
@@ -425,6 +439,7 @@ export function projectRoundForPlayer(state: RoundState, viewerId: string): Roun
   const pending = state.pendingWildFour
     ? {
         playedByPlayerId: state.pendingWildFour.playedByPlayerId,
+        amount: state.pendingWildFour.amount ?? 4,
         targetPlayerId: state.pendingWildFour.targetPlayerId,
         chosenColor: state.pendingWildFour.chosenColor,
         pendingWinnerId: state.pendingWildFour.pendingWinnerId,

@@ -38,6 +38,7 @@ export type RoundPhase =
   | "FINISHED";
 
 export interface PendingWildFour {
+  amount: number;
   playedByPlayerId: string;
   targetPlayerId: string;
   wasLegal: boolean;

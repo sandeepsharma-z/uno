@@ -153,11 +153,18 @@ describe("turn actions", () => {
     expect(caught.unoCatchWindow).toBeNull();
   });
 
-  it("lets a player call UNO before being caught", () => {
-    const played = playCard(fixture(), { playerId: "p1", cardId: "red-3" });
-    const called = callUno(played, "p1");
-    expect(called.players[0]!.hasCalledUno).toBe(true);
-    expect(called.unoCatchWindow).toBeNull();
+  it("requires a two-card call before playing and rejects duplicate or late calls", () => {
+    const called = callUno(fixture(), "p1");
+    expect(() => callUno(called, "p1")).toThrow();
+    const played = playCard(called, { playerId: "p1", cardId: "red-3" });
+    expect(played.players[0]!.hasCalledUno).toBe(true);
+    expect(() => catchUno(played, "p2")).toThrow();
+    const missed = playCard(fixture(), { playerId: "p1", cardId: "red-3" });
+    expect(() => callUno(missed, "p1")).toThrow();
+    expect(() => catchUno(drawCard(missed, "p2"), "p3")).toThrow();
+    const drawn = drawCard(called, "p1");
+    expect(drawn.players[0]!.hasCalledUno).toBe(false);
+    expect(() => callUno(drawn, "p1")).toThrow();
   });
 
   it("keeps a playable drawn card pending and permits ending the turn", () => {
@@ -212,6 +219,45 @@ describe("turn actions", () => {
     const resolved = drawCard(second, "p3");
     expect(resolved.players[2]!.hand).toHaveLength(6);
     expect(resolved.pendingDrawAmount).toBe(0);
+    expect(resolved.currentPlayerIndex).toBe(0);
+    first.players[1]!.hand.push(card("four", null, "WILD_DRAW_FOUR"));
+    expect(() => playCard(first, { playerId: "p2", cardId: "four", chosenColor: "RED" })).toThrow();
+  });
+
+  it("stacks only +4, requires a color each time and skips the player drawing eight", () => {
+    const state = fixture();
+    state.rules.stacking = true;
+    state.players[0]!.hand[0] = card("a", null, "WILD_DRAW_FOUR");
+    state.players[1]!.hand = [card("b", null, "WILD_DRAW_FOUR"), card("two", "BLUE", "DRAW_TWO")];
+    state.drawPile.push(card("d7", "RED", "SKIP"), card("d8", "RED", "SKIP"));
+    const first = playCard(state, { playerId: "p1", cardId: "a", chosenColor: "BLUE" });
+    expect(() => playCard(first, { playerId: "p2", cardId: "two" })).toThrow();
+    expect(() => playCard(first, { playerId: "p2", cardId: "b" })).toThrow();
+    const second = playCard(callUno(first, "p2"), { playerId: "p2", cardId: "b", chosenColor: "GREEN" });
+    expect(second.unoCatchWindow).toBeNull();
+    expect(second.activeColor).toBe("GREEN");
+    expect(projectRoundForPlayer(second, "p3").pendingWildFour?.amount).toBe(8);
+    expect(() => challengeWildDrawFour(second, "p3")).toThrow();
+    expect(() => drawCard(second, "p3")).toThrow();
+    const resolved = acceptWildDrawFour(second, "p3");
+    expect(resolved.players[2]!.hand).toHaveLength(10);
+    expect(resolved.currentPlayerIndex).toBe(0);
+    expect(resolved.pendingWildFour).toBeNull();
+    expect(resolved.phase).toBe("AWAITING_PLAY");
+  });
+
+  it("resolves the full penalty before a last-card stack declares a winner", () => {
+    const state = fixture();
+    state.rules.stacking = true;
+    state.players.pop();
+    state.players[0]!.hand = [card("a", "RED", "DRAW_TWO")];
+    state.players[1]!.hand = [card("b", "BLUE", "DRAW_TWO")];
+    const first = playCard(state, { playerId: "p1", cardId: "a" });
+    const second = playCard(first, { playerId: "p2", cardId: "b" });
+    expect(second.winnerId).toBeNull();
+    const resolved = drawCard(second, "p1");
+    expect(resolved.players[0]!.hand).toHaveLength(4);
+    expect(resolved.winnerId).toBe("p2");
   });
 
   it("supports an identical out-of-turn jump-in", () => {

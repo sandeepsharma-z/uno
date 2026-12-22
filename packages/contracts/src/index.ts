@@ -29,10 +29,10 @@ export const createRoomSchema = z.object({
     z.literal(60),
   ]).default(null),
   rules: z.object({
-    stacking: z.boolean().default(false),
+    stacking: z.boolean().default(true),
     sevenZero: z.boolean().default(false),
     jumpIn: z.boolean().default(false),
-  }).default({ stacking: false, sevenZero: false, jumpIn: false }),
+  }).default({ stacking: true, sevenZero: false, jumpIn: false }),
 });
 
 export const joinRoomSchema = z.object({

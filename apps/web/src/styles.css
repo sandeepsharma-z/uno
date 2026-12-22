@@ -179,6 +179,14 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
   --ink-red: #ef334d; --ink-blue: #238bf5; --ink-yellow: #ffd232; --ink-green: #11b67b;
 }
 .unomgb-x-hand-heading-actions > span, .opponent-avatar strong { color: white; }
+.unomgb-x-uno-head-button[aria-pressed="true"] { background: #40e3aa; opacity: 1; }
+.unomgb-x-header-actions .unomgb-x-danger-button {
+  border: 1px solid #ff869a;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-weight: 900;
+  background: linear-gradient(#f83e62, #b90e39);
+}
 .wild-choice {
   display: flex;
   align-items: center;

@@ -66,7 +66,7 @@ export interface GameSnapshot {
       direction: 1 | -1;
       activeColor: CardColor | null;
       phase: string;
-      pendingWildFour: { playedByPlayerId: string; targetPlayerId: string; chosenColor: CardColor } | null;
+      pendingWildFour: { playedByPlayerId: string; targetPlayerId: string; chosenColor: CardColor; amount: number } | null;
       unoCatchTargetPlayerId: string | null;
       drawnCardId: string | null;
       pendingDrawAmount: number;
