@@ -6,19 +6,19 @@
 
 #root { min-height: 100%; }
 .play-art {
-  width: min(100vw, 1920px);
-  aspect-ratio: 1920 / 942;
-  background: url("/images/play-fire-cards.png") center / contain no-repeat;
+  width: min(96vw, 1669px);
+  aspect-ratio: 1669 / 942;
+  background: url("/images/play-floating3.png") center / contain no-repeat;
   pointer-events: none;
 }
 @media (max-width: 768px) {
   .play-art {
     position: absolute;
+    width: 100vw;
     top: 60px;
     height: min(85vw, 430px);
-    background-size: auto 100%;
-    background-position: 27% center, 73% center;
-    background-image: url("/images/play-fire-cards.png"), url("/images/play-fire-cards.png");
+    background-size: 133% auto;
+    background-position: center top;
     mask-image: linear-gradient(to right, black, transparent 25% 75%, black);
   }
 }
