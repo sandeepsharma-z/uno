@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { gameAction, getMatch, restartMatch, waitForEvents } from "../api";
 import type { Card, CardColor, GameSnapshot } from "../types";
 import {
-  animateCardImpact, animateCardTransfer, animateGameCall, animatePenaltyTarget,
+  CARD_FLIGHT_MS, animateCardImpact, animateCardTransfer, animateGameCall, animatePenaltyTarget,
   celebrateWinner, gameSoundEnabled, gameVibrate,
   playGameSound, setGameSoundEnabled, soundForCard, unlockGameAudio,
 } from "../game-effects";
@@ -29,7 +29,7 @@ function Table() {
   const [grid, setGrid] = useState(false);
   const [logs, setLogs] = useState<string[]>(["The cards are on the table."]);
   const [notice, setNotice] = useState("");
-  const flyingCards = useRef(new Set<string>());
+  const flyingCards = useRef(new Map<string, number>());
   const origin = useRef<{ id: string; rect: DOMRect } | null>(null);
   const acceptSnapshot = useCallback((next: GameSnapshot) => {
     setGame(current => {
@@ -101,7 +101,7 @@ function Table() {
     const played = type === "play-card" ? me?.hand?.find(card => card.id === payload.cardId) : undefined;
     if (played) {
       // Start travel immediately, but only change the turn/hand on server confirmation.
-      flyingCards.current.add(played.id);
+      flyingCards.current.set(played.id, performance.now());
       animateCardTransfer(document.querySelector(".unomgb-x-hand-zone"), document.querySelector(".display-card"),
         played, 1, origin.current?.id === played.id ? origin.current.rect : undefined);
     }
@@ -233,13 +233,15 @@ function Table() {
     if (type === "ROUND_FINISHED" && typeof payload.actionType === "string") type = payload.actionType.toUpperCase().replaceAll("-", "_");
     if (type === "PLAY_CARD") {
       const card = payload.topCard as Partial<Card> | undefined;
-      const previewed = actorId === me?.id && card?.id && flyingCards.current.delete(card.id);
-      if (!previewed) animateCardTransfer(actor, document.querySelector(".display-card"), card);
+      const started = actorId === me?.id && card?.id ? flyingCards.current.get(card.id) : undefined;
+      if (started === undefined) animateCardTransfer(actor, document.querySelector(".display-card"), card);
+      else if (card?.id) flyingCards.current.delete(card.id);
+      const elapsed = started === undefined ? 0 : performance.now() - started;
       window.setTimeout(() => {
         if (!actor?.isConnected) return;
         playGameSound(soundForCard(card));
         animateCardImpact(card, String(payload.activeColor), payload.direction === -1);
-      }, previewed ? 0 : 280);
+      }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.max(0, CARD_FLIGHT_MS - elapsed));
       animateDrawResults(payload);
       if (card?.kind && card.kind !== "NUMBER") gameVibrate([35, 25, 65]);
     } else if (type === "DRAW_CARD") {

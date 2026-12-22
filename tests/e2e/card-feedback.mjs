@@ -54,6 +54,9 @@ try {
       const payload = { playerId: "b", topCard: state.topCard, activeColor: state.activeColor, direction: -1 };
       if (card.kind === "DRAW_TWO") payload.draws = [{ playerId: "a", count: 2 }];
       await route.fulfill({ json: { snapshot, events: [{ type: "PLAY_CARD", eventId: String(state.version), payload }] } });
+      const flight = page.locator(".game-flying-card:not(.back)").first();
+      assert.equal(await flight.evaluate(el => el.getAnimations()[0].effect.getTiming().duration), 480);
+      if (card.kind === "DRAW_TWO") await page.locator(".game-flying-card.back").nth(1).waitFor({ timeout: 1500 });
       const impact = page.locator(".game-card-impact--" + card.kind.toLowerCase().replaceAll("_", "-"));
       await impact.waitFor({ state: "attached", timeout: 3000 });
       const face = faces[Number(card.id)].replace(/^(black|red)/, state.activeColor.toLowerCase());
@@ -73,7 +76,6 @@ try {
       }
       assert.ok(await page.locator(".unomgb-x-log-panel li").first().textContent().then(s => s.includes("Ravi")));
       if (!card.color) assert.equal(await page.locator(".chosen-color").textContent(), state.activeColor);
-      if (card.kind === "DRAW_TWO") await page.locator(".game-flying-card.back").nth(1).waitFor({ timeout: 1500 });
       await impact.waitFor({ state: "detached", timeout: 2000 });
     }
     console.log(width, "all six card effects passed");

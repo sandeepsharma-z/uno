@@ -107,6 +107,8 @@ export function soundForCard(card?: Partial<Card> | null): GameSound {
   return "card";
 }
 
+export const CARD_FLIGHT_MS = 480;
+
 export function animateCardTransfer(from: Element | null, to: Element | null, card?: Partial<Card> | null, count = 1, origin?: DOMRect): void {
   if (!from || !to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const source = origin ?? from.getBoundingClientRect();
@@ -136,8 +138,8 @@ export function animateCardTransfer(from: Element | null, to: Element | null, ca
         { transform: "translate3d(0,0,0) scale(.95) rotate(-10deg)", opacity: .9 },
         { transform: `translate3d(${dx * .48}px,${dy * .48 - 55}px,0) scale(1.12) rotate(5deg)`, opacity: 1, offset: .48 },
         { transform: `translate3d(${dx}px,${dy}px,0) scale(${card ? target.width / 52 : .62}) rotate(-3deg)`, opacity: .8 },
-      ], { duration: 300, easing: "cubic-bezier(.28,.55,.45,1)" }).finished.finally(() => flying.remove());
-    }, index * Math.min(85, 850 / count));
+      ], { duration: CARD_FLIGHT_MS, easing: "cubic-bezier(.32,.15,.35,1)" }).finished.finally(() => flying.remove());
+    }, index * Math.min(120, 850 / count));
   }
 }
 
