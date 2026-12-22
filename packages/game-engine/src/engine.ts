@@ -410,7 +410,7 @@ export function catchUno(state: RoundState, catchingPlayerId: string): RoundStat
   if (targetId === catchingPlayerId) throw new GameRuleError("CANNOT_CATCH_SELF", "A player cannot catch themselves.");
   playerIndexById(next, catchingPlayerId);
   const targetIndex = playerIndexById(next, targetId);
-  drawMany(next, targetIndex, 2);
+  drawMany(next, targetIndex, 4);
   next.unoCatchWindow = null;
   next.version += 1;
   return next;

@@ -193,10 +193,13 @@ describe("turn actions", () => {
     expect(next.unoCatchWindow).toBeNull();
   });
 
-  it("catches a missed UNO and adds two cards", () => {
+  it("adds four cards once for a missed UNO without changing the turn", () => {
     const played = playCard(fixture(), { playerId: "p1", cardId: "red-3" });
     const caught = catchUno(played, "p2");
-    expect(caught.players[0]!.hand).toHaveLength(3);
+    expect(caught.players[0]!.hand).toHaveLength(5);
+    expect(caught.drawPile.length).toBe(played.drawPile.length - 4);
+    expect(caught.currentPlayerIndex).toBe(played.currentPlayerIndex);
+    expect(() => catchUno(caught, "p3")).toThrow();
     expect(caught.unoCatchWindow).toBeNull();
   });
 
