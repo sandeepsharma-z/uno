@@ -1,30 +1,67 @@
 import type { Card } from "./types";
 import { cardArt } from "./card-art";
 
-export type GameSound =
-  | "game-open" | "turn-mine" | "turn-other" | "card" | "draw"
-  | "skip" | "reverse" | "draw-two" | "wild" | "wild-four"
-  | "uno" | "catch" | "win" | "error";
+const clips = {
+  "game-open": "swadikha.mp3",
+  card: "turnother-card1.mp3",
+  skip: "block-card.mp3",
+  reverse: "reverse-fart-2.mp3",
+  "draw-two": "wild-yeah-boy.mp3",
+  wait: "2-3secwait.mp3",
+  large: "10+cards.mp3",
+  uno: "unohit-maleuno.mp3",
+  catch: "caught.mp3",
+  win: "gameover.mp3",
+} as const;
+
+type Clip = keyof typeof clips;
+const patterns = {
+  "turn-mine": [[660, .1, 0], [880, .16, .1]],
+  "wild-four": [[196, .07, 0], [262, .07, .07], [330, .15, .14]],
+  error: [[180, .08, 0], [130, .16, .08]],
+} as const;
+export type GameSound = Clip | keyof typeof patterns | "draw";
 
 let context: AudioContext | null = null;
 let enabled = localStorage.getItem("unobash-sound") !== "off";
+const buffers = new Map<Clip, Promise<AudioBuffer>>();
+const playing = new Set<AudioBufferSourceNode>();
+let generation = 0;
 
-const patterns: Record<GameSound, Array<[number, number, number, OscillatorType]>> = {
-  "game-open": [[392, .08, 0, "triangle"], [523, .1, .08, "triangle"], [659, .16, .18, "triangle"]],
-  "turn-mine": [[660, .1, 0, "triangle"], [880, .16, .1, "triangle"]],
-  "turn-other": [[392, .08, 0, "sine"], [330, .12, .08, "sine"]],
-  card: [[240, .045, 0, "triangle"], [320, .05, .035, "triangle"]],
-  draw: [[180, .055, 0, "sine"], [135, .08, .05, "sine"]],
-  skip: [[740, .06, 0, "square"], [370, .14, .06, "square"]],
-  reverse: [[330, .06, 0, "sawtooth"], [440, .06, .06, "sawtooth"], [330, .1, .12, "sawtooth"]],
-  "draw-two": [[220, .08, 0, "square"], [294, .13, .08, "square"]],
-  wild: [[440, .055, 0, "sine"], [660, .07, .055, "sine"], [880, .13, .125, "sine"]],
-  "wild-four": [[196, .07, 0, "square"], [262, .07, .07, "square"], [330, .15, .14, "square"]],
-  uno: [[784, .07, 0, "triangle"], [1047, .14, .07, "triangle"]],
-  catch: [[247, .07, 0, "sawtooth"], [165, .18, .07, "sawtooth"]],
-  win: [[523, .09, 0, "triangle"], [659, .09, .09, "triangle"], [784, .12, .18, "triangle"], [1047, .28, .3, "triangle"]],
-  error: [[180, .08, 0, "square"], [130, .16, .08, "square"]],
-};
+function loadClip(ctx: AudioContext, key: Clip) {
+  const cached = buffers.get(key);
+  if (cached) return cached;
+  const request = fetch("/sounds/" + clips[key])
+    .then(response => {
+      if (!response.ok) throw new Error("Sound unavailable");
+      return response.arrayBuffer();
+    })
+    .then(bytes => ctx.decodeAudioData(bytes));
+  buffers.set(key, request);
+  void request.catch(() => buffers.delete(key));
+  return request;
+}
+
+export function stopGameClips() {
+  generation++;
+  for (const source of playing) source.stop();
+  playing.clear();
+}
+
+function playClip(ctx: AudioContext, key: Clip) {
+  const current = generation;
+  void loadClip(ctx, key).then(buffer => {
+    if (!enabled || generation !== current || ctx.state !== "running") return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = key === "card" ? .45 : .8;
+    source.connect(gain).connect(ctx.destination);
+    source.onended = () => playing.delete(source);
+    playing.add(source);
+    source.start();
+  }).catch(() => undefined);
+}
 
 function audio(): AudioContext | null {
   if (!enabled || !window.AudioContext) return null;
@@ -43,26 +80,22 @@ export async function setGameSoundEnabled(next: boolean): Promise<void> {
   enabled = next;
   localStorage.setItem("unobash-sound", next ? "on" : "off");
   if (next) await unlockGameAudio();
+  else stopGameClips();
 }
 
 export function playGameSound(effect: GameSound): void {
   const ctx = audio();
   if (!ctx || ctx.state !== "running") return;
+  if (effect === "draw") return paper(ctx, true);
+  if (!(effect in patterns)) return playClip(ctx, effect as Clip);
   const now = ctx.currentTime;
-  if (effect === "card" || effect === "draw") {
-    paper(ctx, effect === "draw");
-    return;
-  }
-  for (const [frequency, duration, delay, type] of patterns[effect]) {
+  for (const [frequency, duration, delay] of patterns[effect as keyof typeof patterns]) {
     const oscillator = ctx.createOscillator();
     const gain = ctx.createGain();
-    oscillator.type = type === "square" || type === "sawtooth" ? "triangle" : type;
+    oscillator.type = "triangle";
     oscillator.frequency.setValueAtTime(frequency, now + delay);
-    if (effect === "reverse" || effect === "skip") {
-      oscillator.frequency.exponentialRampToValueAtTime(frequency * (effect === "skip" ? .45 : 1.65), now + delay + duration);
-    }
     gain.gain.setValueAtTime(0.0001, now + delay);
-    gain.gain.exponentialRampToValueAtTime(effect === "win" ? .075 : .045, now + delay + .012);
+    gain.gain.exponentialRampToValueAtTime(.045, now + delay + .012);
     gain.gain.exponentialRampToValueAtTime(.0001, now + delay + duration);
     oscillator.connect(gain).connect(ctx.destination);
     oscillator.start(now + delay);
@@ -102,8 +135,6 @@ export function soundForCard(card?: Partial<Card> | null): GameSound {
   if (card?.kind === "SKIP") return "skip";
   if (card?.kind === "REVERSE") return "reverse";
   if (card?.kind === "DRAW_TWO") return "draw-two";
-  if (card?.kind === "WILD_DRAW_FOUR") return "wild-four";
-  if (card?.kind === "WILD") return "wild";
   return "card";
 }
 
@@ -117,7 +148,7 @@ export function animateCardTransfer(from: Element | null, to: Element | null, ca
   for (let index = 0; index < count; index += 1) {
     window.setTimeout(() => {
       if (!to.isConnected) return;
-      if (card || index > 0) playGameSound("draw");
+      if (!card && index > 0) playGameSound("draw");
       const flying = document.createElement("div");
       flying.className = `game-flying-card ${(card?.color ?? (card ? "wild" : "back")).toLowerCase()}`;
       flying.setAttribute("aria-hidden", "true");

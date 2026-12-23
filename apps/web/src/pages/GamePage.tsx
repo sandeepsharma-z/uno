@@ -7,7 +7,7 @@ import type { Card, CardColor, GameSnapshot } from "../types";
 import {
   CARD_FLIGHT_MS, animateCardImpact, animateCardTransfer, animateGameCall, animatePenaltyTarget,
   celebrateWinner, gameSoundEnabled, gameVibrate,
-  playGameSound, setGameSoundEnabled, soundForCard, unlockGameAudio,
+  playGameSound, setGameSoundEnabled, soundForCard, stopGameClips, unlockGameAudio,
 } from "../game-effects";
 
 const colors: CardColor[] = ["RED", "YELLOW", "GREEN", "BLUE"];
@@ -90,13 +90,45 @@ function Table() {
     };
   }, [game?.match.roomId, matchId, refresh, navigate]);
 
-  useEffect(() => { const open = () => { void unlockGameAudio().then(() => { if (!gameOpenPlayed.current) { gameOpenPlayed.current = true; playGameSound("game-open"); } }); }; open(); document.addEventListener("pointerdown", open, { once: true }); return () => document.removeEventListener("pointerdown", open); }, []);
+  const starting = game?.round.state.version === 1 && !game.round.state.winnerId;
+  useEffect(() => {
+    if (!starting || gameOpenPlayed.current) return;
+    let cancelled = false;
+    void unlockGameAudio().then(() => {
+      if (!cancelled && !gameOpenPlayed.current) {
+        gameOpenPlayed.current = true;
+        playGameSound("game-open");
+      }
+    });
+    return () => { cancelled = true; };
+  }, [starting]);
+  useEffect(() => stopGameClips, []);
 
   const me = useMemo(() => game?.round.state.players.find((player) => player.hand), [game]);
   const state = game?.round.state;
   const isMyTurn = Boolean(me && !state?.winnerId && state?.currentPlayerId === me.id);
 
-  useEffect(() => { if (!state?.currentPlayerId || !me) return; if (previousTurn.current && previousTurn.current !== state.currentPlayerId) { const mine = state.currentPlayerId === me.id; playGameSound(mine ? "turn-mine" : "turn-other"); if (mine) gameVibrate([45, 35, 80]); } previousTurn.current = state.currentPlayerId; }, [state?.currentPlayerId, me?.id]);
+  const counts = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!state) return;
+    const gained = state.players.some(p => p.cardCount >= 10 &&
+      p.cardCount > (counts.current.get(p.id) ?? p.cardCount));
+    counts.current = new Map(state.players.map(p => [p.id, p.cardCount]));
+    if (gained && !document.hidden) playGameSound("large");
+  }, [state]);
+
+  useEffect(() => {
+    if (!state?.currentPlayerId || state.winnerId) return;
+    if (previousTurn.current && previousTurn.current !== state.currentPlayerId && isMyTurn) {
+      gameVibrate([45, 35, 80]);
+    }
+    previousTurn.current = state.currentPlayerId;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) playGameSound("wait");
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [state?.currentPlayerId, state?.winnerId, state?.version, isMyTurn]);
+
   useEffect(() => { if (!state?.winnerId || celebratedWinner.current === state.winnerId) return; celebratedWinner.current = state.winnerId; playGameSound("win"); celebrateWinner(); }, [state?.winnerId]);
 
   async function act(type: string, payload: Record<string, unknown> = {}) {
@@ -236,13 +268,15 @@ function Table() {
     if (type === "ROUND_FINISHED" && typeof payload.actionType === "string") type = payload.actionType.toUpperCase().replaceAll("-", "_");
     if (type === "PLAY_CARD") {
       const card = payload.topCard as Partial<Card> | undefined;
+      playGameSound("card");
+      const effect = soundForCard(card);
       const started = actorId === me?.id && card?.id ? flyingCards.current.get(card.id) : undefined;
       if (started === undefined) animateCardTransfer(actor, document.querySelector(".display-card"), card);
       else if (card?.id) flyingCards.current.delete(card.id);
       const elapsed = started === undefined ? 0 : performance.now() - started;
       window.setTimeout(() => {
         if (!actor?.isConnected) return;
-        playGameSound(soundForCard(card));
+        if (effect !== "card") playGameSound(effect);
         animateCardImpact(card, String(payload.activeColor), payload.direction === -1);
       }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.max(0, CARD_FLIGHT_MS - elapsed));
       animateDrawResults(payload);

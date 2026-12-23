@@ -1,3 +1,4 @@
+import { observeSounds } from "./observe-sounds.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { createRound, createGameDeck, playCard, callUno, catchUno, drawCard, acceptWildDrawFour, projectRoundForPlayer } from "@unobash/game-engine";
@@ -12,25 +13,7 @@ try {
     page.setDefaultTimeout(10000);
     const url = (process.env.E2E_BASE_URL ?? "http://127.0.0.1:4186") + "/game/test";
     let round, viewer, events;
-    await page.addInitScript(() => {
-      window.tones = [];
-      const create = AudioContext.prototype.createOscillator;
-      const frequencies = new WeakMap();
-      AudioContext.prototype.createOscillator = function () {
-        const node = create.call(this);
-        const set = node.frequency.setValueAtTime.bind(node.frequency);
-        node.frequency.setValueAtTime = (value, time) => {
-          frequencies.set(node, value);
-          return set(value, time);
-        };
-        return node;
-      };
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        if (this.context.state === "running") window.tones.push(frequencies.get(this));
-        return start.apply(this, args);
-      };
-    });
+    await page.addInitScript(observeSounds);
     await page.route("**/api/v1/**", async route => {
       const req = route.request();
       if (req.url().includes("/events?")) { events = route; return; }
@@ -78,7 +61,7 @@ try {
       await events.fulfill({ json: { cursor: "1", events: [{type: "CATCH_UNO", payload: {
         playerId: "C", draws: [{playerId: "B", count: 4}],
       }}] } });
-      await page.waitForFunction(() => window.tones.includes(247) && window.tones.includes(165));
+      await page.waitForFunction(() => window.played.includes("caught.mp3"));
       assert.equal(await page.locator(".hand-card:enabled").count(), 0);
       await page.getByRole("button", { name: "Draw " + amount * 2, exact: true }).click();
       await page.locator(".wild-choice").waitFor({ state: "detached" });

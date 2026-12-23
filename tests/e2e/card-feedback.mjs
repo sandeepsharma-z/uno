@@ -1,3 +1,4 @@
+import { observeSounds } from "./observe-sounds.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -8,6 +9,7 @@ const browser = await chromium.launch({
 try {
   await Promise.all([390, 1280].map(async width => {
     const page = await browser.newPage({ viewport: { width, height: 844 } });
+    await page.addInitScript(observeSounds);
     const kinds = ["NUMBER", "SKIP", "REVERSE", "DRAW_TWO", "WILD", "WILD_DRAW_FOUR"];
     const cards = kinds.map((kind, i) => ({
       id: String(i), kind, color: i >= 4 ? null : "RED", value: i === 0 ? 3 : null,
@@ -78,7 +80,32 @@ try {
       if (!card.color) assert.equal(await page.locator(".chosen-color").textContent(), state.activeColor);
       await impact.waitFor({ state: "detached", timeout: 2000 });
     }
-    console.log(width, "all six card effects passed");
+    const heard = file => page.waitForFunction(name => window.played.includes(name), file, { timeout: 6500 });
+    for (const file of ["swadikha.mp3", "block-card.mp3", "reverse-fart-2.mp3", "wild-yeah-boy.mp3", "2-3secwait.mp3"]) await heard(file);
+    assert.equal(await page.evaluate(() => window.played.filter(f => f === "turnother-card1.mp3").length), 6);
+    async function send(type) {
+      for (let i = 0; !pending && i < 100; i++) await page.waitForTimeout(25);
+      const route = pending;
+      pending = undefined;
+      state.version++;
+      await route.fulfill({ json: { snapshot, events: [{ type, payload: { playerId: "b" } }] } });
+    }
+    await send("CALL_UNO");
+    await heard("unohit-maleuno.mp3");
+    state.players[1].cardCount = 10;
+    await send("DRAW_CARD");
+    await heard("10+cards.mp3");
+    const toggle = page.locator(".unomgb-x-sound-enable-button");
+    await toggle.click();
+    await send("CALL_UNO");
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.played.filter(f => f === "unohit-maleuno.mp3").length), 1);
+    await toggle.click();
+    state.winnerId = "a";
+    state.finishOrder = ["a", "b"];
+    await send("ROUND_FINISHED");
+    await heard("gameover.mp3");
+    console.log(width, "six card effects, MP3 playback, idle, hand count, mute and game over passed");
     await page.close();
   }));
 } finally {

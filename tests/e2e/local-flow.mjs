@@ -13,10 +13,10 @@ for (const context of [hostContext, guestContext]) {
   await context.addInitScript(() => {
     window.__unoSoundCount = 0;
     window.__unoAnimationCount = 0;
-    const createOscillator = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function (...args) {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
       window.__unoSoundCount += 1;
-      return createOscillator.apply(this, args);
+      return start.apply(this, args);
     };
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...args) {
