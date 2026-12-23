@@ -125,10 +125,84 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
 }
 @media (min-width: 1024px) {
   .unomgb-x-draw-pile { width: clamp(110px, 8.5vw, 128px); }
-  .unomgb-x-center-stack .display-card { width: clamp(146px, 11.5vw, 172px); }
   .hand { --desktop-card: clamp(104px, 8vw, 124px); }
   .hand-fit { grid-template-columns: repeat(var(--hand-card-count), minmax(0, var(--desktop-card))); }
   .hand-grid { grid-template-columns: repeat(auto-fill, minmax(90px, var(--desktop-card))); }
+}
+/* Share the available height between the table and the player's hand. */
+.unomgb-x-board { flex-grow: 1; }
+.unomgb-x-hand-zone { margin-top: auto; }
+.unomgb-x-game-header button {
+  min-height: 48px;
+  padding: 10px 21px;
+  font-size: 15px;
+}
+.unomgb-x-header-actions { flex-wrap: wrap; }
+.unomgb-x-center-stack {
+  --center-width: clamp(160px, min(14vw, 22svh), 210px);
+  --orbit-radius: calc(var(--center-width) * .87);
+  min-height: calc(var(--orbit-radius) * 2 + 36px);
+}
+.unomgb-x-center-stack .display-card { width: var(--center-width); }
+@media (max-width: 1023px) {
+  .unomgb-x-center-stack { --center-width: min(150px, 34vw); }
+  .unomgb-x-game-header button { padding: 8px 14px; min-height: 44px; font-size: 14px; }
+}
+@media (min-width: 821px) and (max-height: 860px) {
+  .unobsh-m-gboard-page { padding-block: 8px; }
+  .unomgb-x-game-header { top: 8px; padding-block: 7px; }
+  .unomgb-x-board, .unomgb-x-log-panel { min-height: 0; }
+  .unomgb-x-log-panel { height: 36svh; }
+  .unomgb-x-center-stack { min-height: calc(2 * var(--orbit-radius) + 18px); }
+  .unomgb-x-hand-zone { padding-block: 8px; }
+  .unomgb-x-hand-zone .unomgb-x-panel-heading { padding-bottom: 4px; margin-bottom: 4px; }
+}
+@media (max-width: 820px) {
+  .unomgb-x-board { align-items: center; }
+  .unomgb-x-board .unomgb-x-pile-wrap { align-self: center; }
+}
+@media (max-width: 768px) {
+  .unomgb-x-header-actions button { flex: 1; }
+  .unomgb-x-header-actions:has(.unomgb-x-danger-button) button { padding-inline: 5px; font-size: 13px; }
+}
+@media (max-width: 355px) {
+  .unomgb-x-center-stack { --center-width: 30vw; }
+}
+
+/* The four light trails lead into the arrows in the current play direction. */
+.unomgb-x-turn-direction-orbit {
+  width: calc(2 * var(--orbit-radius));
+  height: calc(2 * var(--orbit-radius));
+  border: 1px solid #ffffff45;
+  background: radial-gradient(closest-side, transparent 68%, var(--turn-orbit-glow) 98%);
+  box-shadow: 0 0 22px var(--turn-orbit-glow), inset 0 0 14px var(--turn-orbit-soft);
+  animation-duration: 11s;
+}
+.unomgb-x-turn-direction-orbit::before {
+  inset: -4px;
+  background: repeating-conic-gradient(transparent 0deg 12deg, var(--turn-orbit-color) 67deg, #fff 87deg, transparent 87deg 90deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), black calc(100% - 6px));
+}
+.direction-counter .unomgb-x-turn-direction-orbit::before { transform: scaleX(-1); }
+.unomgb-x-turn-direction-orbit::after {
+  inset: 6%;
+  border: 1px solid var(--turn-orbit-color);
+  background: repeating-conic-gradient(#fff9 0deg 1deg, transparent 1deg 6deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), black calc(100% - 4px));
+}
+.unomgb-x-turn-direction-orbit span:nth-child(2) { --angle: 90deg; }
+.unomgb-x-turn-direction-orbit span:nth-child(3) { --angle: 180deg; }
+.unomgb-x-turn-direction-orbit span:nth-child(4) { --angle: 270deg; }
+.direction-counter .unomgb-x-turn-direction-orbit { --heading: -1; }
+.unomgb-x-center-stack .unomgb-x-turn-direction-orbit span:nth-child(n) {
+  transform: translate(-50%, -50%) rotate(var(--angle, 0deg))
+    translateY(calc(-1 * var(--orbit-radius))) scaleX(var(--heading, 1));
+  filter: drop-shadow(0 0 2px white) drop-shadow(0 0 5px var(--turn-orbit-color));
+}
+.unomgb-x-turn-direction-orbit span::after { background: white; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@media (prefers-reduced-motion: reduce) {
+  .unomgb-x-turn-direction-orbit, .unomgb-x-turn-direction-orbit::after,
+  .unomgb-x-center-stack::before, .unomgb-x-center-stack .display-card { animation: none; }
 }
 .card.hand-card, .card.display-card, .game-flying-card:has(img) {
   padding: 0;
