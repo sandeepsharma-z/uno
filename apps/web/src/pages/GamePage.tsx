@@ -125,7 +125,7 @@ function Table() {
     previousTurn.current = state.currentPlayerId;
     const timer = window.setTimeout(() => {
       if (!document.hidden) playGameSound("wait");
-    }, 3500);
+    }, 6000);
     return () => window.clearTimeout(timer);
   }, [state?.currentPlayerId, state?.winnerId, state?.version, isMyTurn]);
 
