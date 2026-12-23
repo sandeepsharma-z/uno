@@ -240,8 +240,9 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   if (isJumpIn && !exactCardMatch(card, topCard(next))) {
     throw new GameRuleError("OUT_OF_TURN", "Jump-In requires an identical card.");
   }
-  if (next.pendingDrawAmount > 0 && card.kind !== next.pendingDrawKind) {
-    throw new GameRuleError("STACK_REQUIRED", "Stack the same draw card or take the accumulated penalty.");
+  if (next.pendingDrawAmount > 0 && card.kind !== next.pendingDrawKind
+    && !(next.rules.stacking && card.kind === "WILD_DRAW_FOUR")) {
+    throw new GameRuleError("STACK_REQUIRED", "Stack +2 or +4, or take the accumulated penalty.");
   }
   if (next.drawnCardId && card.id !== next.drawnCardId) {
     throw new GameRuleError("MUST_PLAY_DRAWN_CARD", "Only the card drawn this turn may be played.");
@@ -328,13 +329,16 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
       const targetIndex = moveIndex(next, playerIndex);
       next.currentPlayerIndex = targetIndex;
       next.pendingWildFour = {
-        amount: four ? (four.amount ?? 4) + 4 : 4,
+        amount: (four ? four.amount ?? 4 : next.pendingDrawAmount ?? 0) + 4,
         playedByPlayerId: player.id,
         targetPlayerId: next.players[targetIndex]!.id,
         wasLegal: wildFourWasLegal,
         chosenColor: input.chosenColor!,
-        pendingWinnerId: four?.pendingWinnerId ?? pendingWinnerId,
+        pendingWinnerId: four?.pendingWinnerId ?? next.pendingDrawWinnerId ?? pendingWinnerId,
       };
+      next.pendingDrawAmount = 0;
+      next.pendingDrawWinnerId = null;
+      next.pendingDrawKind = null;
       next.phase = "AWAITING_WILD_FOUR_RESPONSE";
       break;
     }
@@ -344,7 +348,15 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
 
   next.version += 1;
   const penalty = card.kind === "WILD_DRAW_FOUR" || (card.kind === "DRAW_TWO" && next.rules.stacking);
-  if (out && !(penalty && defer)) finishIfWinner(next, player.id);
+  // Third place closes the table immediately, including a final draw card.
+  if (out && penalty && next.finishOrder?.length === 2) {
+    drawMany(next, next.currentPlayerIndex, next.pendingWildFour?.amount ?? next.pendingDrawAmount);
+    next.pendingWildFour = null;
+    next.pendingDrawAmount = 0;
+    next.pendingDrawWinnerId = null;
+    next.pendingDrawKind = null;
+    finishIfWinner(next, player.id);
+  } else if (out && !(penalty && defer)) finishIfWinner(next, player.id);
   return next;
 }
 

@@ -23,7 +23,14 @@
   }
 }
 .lobby-nxt2-invite-btn { white-space: nowrap; flex-shrink: 0; }
-.lobby-nxt2-invite-row .lobby-nxt2-invite-btn { width: auto; padding: 0 10px; }
+.lobby-nxt2-invite-row .lobby-nxt2-invite-btn {
+  width: auto; padding: 0 clamp(10px, 3vw, 20px); min-height: 44px;
+  background: linear-gradient(#ffdf61, #ffb810); color: #352208;
+  border: 1px solid #fff19e; box-shadow: 0 3px #b96a07, 0 4px 16px #ffd33438;
+  font-size: 14px; font-weight: 900;
+}
+.lobby-nxt2-invite-row .lobby-nxt2-invite-btn:hover { filter: brightness(1.1); }
+.lobby-nxt2-invite-row .lobby-nxt2-invite-btn i { color: inherit; font-size: 18px; }
 .lobby-nxt2-invite-row .lobby-nxt2-invite-btn span { display: inline; }
 @media (max-width: 360px) {
   .lobby-nxt2-invite-row .lobby-nxt2-invite-icon { display: none; }
@@ -96,7 +103,64 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
   width: 36px; height: 36px; padding: 0; background: transparent;
   border: 0; color: #302938; font-size: 26px; font-weight: 900;
 }
-body:has(#winnerModal) .game-confetti { opacity: .35; }
+[data-place="1"] { --medal: #ffd34e; }
+[data-place="2"] { --medal: #c6e7ff; }
+[data-place="3"] { --medal: #ffac7b; }
+.opponent[data-place], .place-toast {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--medal) 23%, #0b1533), #081939 85%);
+  border: 1px solid var(--medal);
+  box-shadow: inset 0 0 15px #ffffff0c, 0 0 12px #0002;
+}
+.opponent[data-place] .opponent-meta small, .opponent[data-place] .opponent-count span,
+.opponent[data-place] .opponent-count small { color: var(--medal); font-weight: 900; }
+.opponent[data-place] .opponent-count { border-color: var(--medal); }
+.place-toast {
+  position: fixed; z-index: 10050; left: 50%; top: 33%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 16px; padding: 20px 28px; border-radius: 20px;
+  pointer-events: none; color: var(--medal); white-space: nowrap;
+  box-shadow: 0 15px 54px #0008, 0 0 25px color-mix(in srgb, var(--medal) 35%, transparent);
+}
+.place-toast i { font-size: 54px; }
+.place-toast strong { display: block; color: white; font: 900 32px/1.15 "Nunito Sans", sans-serif; }
+.place-toast small, .results-table > small { font-size: 11px; letter-spacing: .18em; font-weight: 900; }
+@media (prefers-reduced-motion: no-preference) {
+  .place-toast { animation: podium-arrival 2.8s ease both; }
+  @keyframes podium-arrival {
+    0% { opacity: 0; scale: .8; translate: 0 25px; }
+    12%, 85% { opacity: 1; scale: 1; translate: none; }
+    100% { opacity: 0; translate: 0 -20px; }
+  }
+}
+.results-page { min-height: 100svh; display: grid; place-items: center; padding: 16px; background: #06143388; }
+.exit-dialog, .results-table {
+  width: min(100%, 440px); padding: clamp(16px, 4vw, 28px); text-align: center;
+  background: linear-gradient(150deg, #122f5a, #070e25); border: 1px solid #77bfff66;
+  border-radius: 24px; box-shadow: 0 22px 75px #00153699; color: white;
+}
+.exit-dialog { margin: auto; width: min(360px, 92vw); }
+.exit-dialog::backdrop { background: #030f29bb; backdrop-filter: blur(6px); }
+.exit-dialog > i { font-size: 38px; color: #ff7186; }
+.exit-dialog h2, .results-table h2 { font-weight: 900; color: white; margin: 8px 0; }
+.exit-dialog p { color: #c7d9ee; font-size: 14px; }
+.exit-dialog form { display: flex; gap: 10px; margin-top: 20px; }
+.exit-dialog button, .results-table button {
+  flex: 1; min-height: 46px; color: white; font-size: 15px; font-weight: 900;
+  background: #204474; border: 1px solid #ffffff40; border-radius: 12px;
+}
+.exit-dialog button:last-child { background: linear-gradient(#f94a66, #cd173d); }
+.results-table > small { color: #80dfff; }
+.results-table h2 { font-size: 36px; }
+.results-table button { width: 100%; margin-top: 10px; }
+.results-table #restartButton { color: #30200b; background: linear-gradient(#ffe472,#ffbb16); }
+.results-table .ranking-list { display: grid; gap: 9px; margin: 22px 0 12px; }
+.results-table .ranking-list > div {
+  display: flex; align-items: center; gap: 10px; padding: 12px; background: #ffffff09;
+  border-radius: 13px; border: 1px solid #ffffff22;
+}
+.results-table .ranking-list [data-self=true] { border-color: var(--medal); }
+.results-table .rank-number { background: var(--medal); border-radius: 50%; flex: 0 0 30px; line-height: 30px; font-weight: 900; color: #081e3f; }
+.results-table .rank-player { text-align: left; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.results-table .rank-cards { color: #b2cbe7; font-size: 12px; }
 .winner-actions { display: grid; gap: 10px; margin-top: 18px; }
 .unomgb-x-pass-button { min-height: 34px; padding: 6px 12px; border: 1px solid rgba(24,185,217,.45); border-radius: 9px; color: white; background: rgba(10,52,101,.88); font-weight: 900; }
 .game-flying-card { position: fixed; z-index: 10020; width: 52px; height: 78px; display: grid; place-items: center; pointer-events: none; border: 3px solid rgba(255,255,255,.9); border-radius: 9px; color: white; background: #302772; font: 900 18px "Nunito Sans", sans-serif; text-shadow: 0 2px 2px rgba(0,0,0,.5); box-shadow: 0 12px 30px rgba(0,0,0,.38); }
@@ -287,11 +351,14 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
 .unomgb-x-hand-heading-actions > span, .opponent-avatar strong { color: white; }
 .unomgb-x-uno-head-button[aria-pressed="true"] { background: #40e3aa; opacity: 1; }
 .unomgb-x-header-actions .unomgb-x-danger-button {
-  border: 1px solid #ff869a;
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-weight: 900;
-  background: linear-gradient(#f83e62, #b90e39);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid #ffb58e; border-radius: 12px; font-weight: 900; color: white;
+  background: linear-gradient(155deg, #ff572d, #d30944 80%);
+  box-shadow: 0 3px #940d30, 0 0 15px #ff443c55; white-space: nowrap;
+}
+.unomgb-x-danger-button i { color: #ffeb80; font-size: 17px; }
+@media (max-width: 370px) {
+  .unomgb-x-header-actions .unomgb-x-danger-button { flex-basis: 100%; }
 }
 .wild-choice {
   display: flex;

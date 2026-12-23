@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { cardArt } from "../card-art";
 import { TableLoader } from "../TableLoader";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -40,7 +41,9 @@ function Table() {
   }, []);
   const previousTurn = useRef<string | null>(null);
   const gameOpenPlayed = useRef(false);
-  const celebratedWinner = useRef<string | null>(null);
+  const exitDialog = useRef<HTMLDialogElement>(null);
+  const [celebration, setCelebration] = useState(0);
+  const previousPlace = useRef<number | undefined>(undefined);
 
   const refresh = useCallback(async () => { try { acceptSnapshot(await getMatch(matchId)); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : "Game could not be loaded."); } }, [matchId, acceptSnapshot]);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -129,7 +132,23 @@ function Table() {
     return () => window.clearTimeout(timer);
   }, [state?.currentPlayerId, state?.winnerId, state?.version, isMyTurn]);
 
-  useEffect(() => { if (!state?.winnerId || celebratedWinner.current === state.winnerId) return; celebratedWinner.current = state.winnerId; playGameSound("win"); celebrateWinner(); }, [state?.winnerId]);
+  const order = state?.finishOrder ?? [];
+  const place = me ? order.indexOf(me.id) + 1 : 0;
+  useEffect(() => {
+    if (!me) return;
+    // A reconnect or an automatically ranked last player is not a new win.
+    const justFinished = previousPlace.current === 0 && place > 0 && me.cardCount === 0;
+    previousPlace.current = place;
+    if (!justFinished) return;
+    celebrateWinner();
+    setCelebration(place);
+    const timer = window.setTimeout(() => setCelebration(0), 2800);
+    return () => window.clearTimeout(timer);
+  }, [place, me?.id, me?.cardCount]);
+
+  useEffect(() => {
+    if (state?.winnerId) playGameSound("win");
+  }, [state?.winnerId]);
 
   async function act(type: string, payload: Record<string, unknown> = {}) {
     if (!game) return; setBusy(true); setError("");
@@ -155,7 +174,7 @@ function Table() {
     const top = state.topCard;
     const sameFace = card.kind === top.kind && (card.kind !== "NUMBER" || card.value === top.value);
     if (!isMyTurn) return state.rules.jumpIn && !state.pendingDrawAmount && sameFace && card.color === top.color && card.wildVariant === top.wildVariant;
-    if (state.pendingDrawAmount) return state.rules.stacking && card.kind === state.pendingDrawKind;
+    if (state.pendingDrawAmount) return state.rules.stacking && (card.kind === state.pendingDrawKind || card.kind === "WILD_DRAW_FOUR");
     return card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR" || card.color === state.activeColor || sameFace;
   }
   function selectCard(card: Card) { if (!isPlayable(card) || busy) return; if (me?.cardCount !== 1 && state?.rules.sevenZero && card.kind === "NUMBER" && card.value === 7) setSwapCard(card); else if (card.kind === "WILD" || card.kind === "WILD_DRAW_FOUR") setWildCard(card); else void act("play-card", { cardId: card.id }); }
@@ -167,9 +186,9 @@ function Table() {
   const hand = [...(me.hand ?? [])].sort((a, b) => priority(a) - priority(b));
   const ringColor = state.topCard.color ?? state.activeColor;
   const fourAmount = state.pendingWildFour?.amount ?? 4;
-  const canStack = hand.some(card => card.kind === (state.pendingWildFour ? "WILD_DRAW_FOUR" : "DRAW_TWO") && isPlayable(card));
-  const order = state.finishOrder ?? [];
-  const place = order.indexOf(me.id) + 1;
+  const stackOptions = ["DRAW_TWO", "WILD_DRAW_FOUR"]
+    .filter(kind => hand.some(card => card.kind === kind && isPlayable(card)))
+    .map(kind => kind === "DRAW_TWO" ? "+2" : "+4").join(" or ");
   const podium = order.length ? order.map(id => state.players.find(p => p.id === id)!)
     : [...state.players].sort((a, b) => a.cardCount - b.cardCount).slice(0, 3);
   const opponents = state.players.filter((player) => player.id !== me.id);
@@ -177,24 +196,28 @@ function Table() {
 
   return <main className="unomgb-x-game-shell">
     <div className="unobsh-m-gboard-bg" /><div className="unobsh-m-gboard-bg-overlay" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-one" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-two" />
-    <div className="container-fluid unobsh-m-gboard-page">
-      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => window.location.assign("/")}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" onClick={() => void toggleSound()}>{soundOn ? "Sound On" : "Sound"}</button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}>Catch UNO</button>}</div></header>
+    {celebration > 0 && createPortal(<div className="place-toast" role="status" data-place={celebration}>
+      <i className="ph ph-trophy" aria-hidden="true" />
+      <div><small>YOU FINISHED</small><strong>{["", "1st", "2nd", "3rd"][celebration]} place!</strong></div>
+    </div>, document.body)}
+    {!state.winnerId && <div className="container-fluid unobsh-m-gboard-page">
+      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => exitDialog.current?.showModal()}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" onClick={() => void toggleSound()}>{soundOn ? "Sound On" : "Sound"}</button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
       <section className="unomgb-x-opponents" aria-label="Players">
         {[me, ...opponents].map(player => {
           const self = player.id === me.id;
           const active = !state.winnerId && player.id === state.currentPlayerId;
           const rank = order.indexOf(player.id) + 1;
-          const status = rank ? (self ? "You - " : "") + "#" + rank : self ? (active ? "Your turn" : "You")
+          const status = rank ? (self ? "You" : "Winner") : self ? (active ? "Your turn" : "You")
             : !player.connected ? "Reconnecting" : active ? "Playing" : "Online";
           return (
             <article key={player.id} data-player-id={player.id} data-self={self}
-              className={active ? "opponent active" : "opponent"} aria-current={active || undefined}>
+              className={active ? "opponent active" : "opponent"} data-place={rank || undefined} aria-current={active || undefined}>
               <div className="opponent-avatar" aria-hidden="true"><strong>{Array.from(player.displayName)[0]?.toUpperCase()}</strong></div>
               <div className="opponent-meta">
                 <strong>{player.displayName}</strong>
-                <small><span className="opponent-online-dot" />{status}</small>
+                <small>{rank ? <i className="ph ph-trophy" aria-hidden="true" /> : <span className="opponent-online-dot" />}{status}</small>
               </div>
-              <div className="opponent-count"><span>{player.cardCount}</span><small>CARDS</small></div>
+              <div className="opponent-count">{rank ? <><span>#{rank}</span><small>PLACE</small></> : <><span>{player.cardCount}</span><small>CARDS</small></>}</div>
             </article>
           );
         })}
@@ -210,7 +233,7 @@ function Table() {
               <img src="/game-cards/black-wild-draw-4.svg" alt="" />
               <div>
                 <strong>Wild Draw Four</strong>
-                <small>{canStack && "Play a +4 to stack. "}{fourAmount === 4 ? "Lose the challenge and you draw 6." : "Drawing skips your turn."}</small>
+                <small>{stackOptions && "Play a +4 to stack. "}{fourAmount === 4 ? "Lose the challenge and you draw 6." : "Drawing skips your turn."}</small>
               </div>
             </div>
             <div className="wild-choice-actions">
@@ -225,7 +248,7 @@ function Table() {
         ) : state.pendingDrawAmount > 0 && isMyTurn ? (
           <div className="wild-choice" role="group" aria-label="Draw Two">
             <div className="wild-choice-info">
-              <div><strong>Draw Two</strong><small>{canStack ? "Play a +2 to stack or draw and skip your turn." : "Draw the penalty and skip your turn."}</small></div>
+              <div><strong>Draw Two</strong><small>{stackOptions ? `Stack ${stackOptions} or draw and skip your turn.` : "Draw the penalty and skip your turn."}</small></div>
             </div>
             <div className="wild-choice-actions">
               <button type="button" disabled={busy} onClick={() => void act("draw-card")}>
@@ -237,15 +260,25 @@ function Table() {
           <p className="unomgb-x-hand-status">{isMyTurn ? "Choose a matching card or draw from the pile." : state.rules.jumpIn ? `Waiting for ${turnPlayer?.displayName ?? "the next player"} — jump in with an identical card.` : `Waiting for ${turnPlayer?.displayName ?? "the next player"}.`}</p>
         )}
         <div className={`hand ${grid ? "hand-grid" : "hand-fit"}`} style={{ "--hand-card-count": Math.max(me.hand?.length ?? 0, 1) } as CSSProperties}>{hand.map((card) => <button className={`card ${cardColor(card)} hand-card ${isPlayable(card) ? "playable" : "disabled-card"}`} key={card.id} onClick={event => { origin.current = { id: card.id, rect: event.currentTarget.getBoundingClientRect() }; selectCard(card); }} disabled={!isPlayable(card) || busy}><CardContents card={card} /></button>)}</div></section>
-    </div>
+    </div>}
     {error && !state.winnerId && <div className="unomgb-x-inline-error" role="alert">{error}</div>}
     {notice && <div className="unomgb-x-event-toast" role="status">{notice}</div>}
-    {state.winnerId && <div id="winnerModal" className="unomgb-x-modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
-        <h2 id="winnerTitle">{state.winnerId === me.id ? "You won!" : (state.players.find(p => p.id === state.winnerId)?.displayName ?? "Player") + " won!"}</h2>
+    <dialog ref={exitDialog} className="exit-dialog" aria-labelledby="exit-title">
+      <i className="ph ph-sign-out" aria-hidden="true" />
+      <h2 id="exit-title">Leave the game?</h2>
+      <p>Are you sure you want to exit?</p>
+      <form method="dialog">
+        <button type="submit">No, stay</button>
+        <button type="button" onClick={() => window.location.assign("/")}>Yes, exit</button>
+      </form>
+    </dialog>
+    {state.winnerId && <section className="results-page" aria-labelledby="results-title">
+      <div className="results-table">
+        <small>FINAL STANDINGS</small>
+        <h2 id="results-title">Game over</h2>
         <div className="ranking-list">
           {podium.map((player, index) =>
-            <div key={player.id}>
+            <div key={player.id} data-place={index + 1} data-self={player.id === me.id}>
               <span className="rank-number">{index + 1}</span>
               <strong className="rank-player" title={player.displayName}>{player.displayName}</strong>
               <span className="rank-cards">{player.cardCount} {player.cardCount === 1 ? "card" : "cards"} left</span>
@@ -255,7 +288,7 @@ function Table() {
         {game.match.hostPlayerId === me.id && <button id="restartButton" disabled={busy} onClick={() => void restart()}>{busy ? "Restarting…" : "Restart game"}</button>}
         <button className="modal-home-button" onClick={() => window.location.assign("/")}>Home</button>
       </div>
-    </div>}
+    </section>}
     {state.phase === "AWAITING_OPENING_COLOR" && isMyTurn && <ColorModal title="Choose a color" choose={(color) => void act("choose-opening-color", { color })} />}
     {wildCard && isPlayable(wildCard) && <ColorModal cancel={() => setWildCard(null)} title={wildCard.wildVariant === "SHUFFLE" ? "Shuffle hands - choose a color" : "Choose a color"} choose={(color) => { const selected = wildCard; setWildCard(null); void act("play-card", { cardId: selected.id, chosenColor: color }); }} />}
     {swapCard && <div className="unomgb-x-modal-backdrop"><div className="modal"><h2>Swap hands with</h2><div className="winner-actions">{opponents.filter(p => !order.includes(p.id)).map((player) => <button className="primary-button" key={player.id} onClick={() => { const selected = swapCard; setSwapCard(null); void act("play-card", { cardId: selected.id, targetPlayerId: player.id }); }}>{player.displayName}</button>)}</div></div></div>}

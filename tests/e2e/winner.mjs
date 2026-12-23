@@ -9,6 +9,7 @@ const browser = await chromium.launch({
 try {
   await Promise.all([390, 1440].map(async width => {
     const page = await browser.newPage({ viewport: { width, height: 760 } });
+    let stream;
     let round = createRound(["a", "b"]);
     const deck = createClassicDeck();
     const pick = (kind, color = null) => deck.find(c => c.kind === kind && c.color === color);
@@ -18,7 +19,10 @@ try {
     round.players[1].hand = [pick("NUMBER", "BLUE")];
     await page.route("**/api/v1/**", async route => {
       const req = route.request();
-      if (req.url().includes("/events?")) return;
+      if (req.url().includes("/events?")) { stream = route; return; }
+      if (req.url().endsWith("/rooms/ABC123")) return route.fulfill({json: {room: {
+        id:"r", code:"ABC123", players:[{id:"a",displayName:"Test",isHost:true}], viewerPlayerId:"a", maxPlayers:4, startingHandSize:7
+      }}});
       if (req.url().endsWith("/play-card")) {
         round = playCard(round, { ...req.postDataJSON().payload, playerId: "a" });
       }
@@ -27,6 +31,10 @@ try {
       await route.fulfill({ json: { match: { id: "test", roomId: "r", hostPlayerId: "a" }, round: { number: 1, state } } });
     });
     await page.goto((process.env.E2E_BASE_URL ?? "http://localhost:4186") + "/game/test");
+    await page.getByRole("button", { name: "Leave" }).click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByRole("button", { name: "No, stay" }).click();
+    assert.equal(await page.getByRole("dialog").count(), 0);
     await page.getByRole("button", { name: /Reverse/ }).click();
     await page.locator(".direction-counter").waitFor({timeout: 4000});
     assert.equal(await page.locator(".unomgb-x-turn-direction-orbit").evaluate(el => getComputedStyle(el).animationDirection), "reverse");
@@ -44,8 +52,10 @@ try {
     assert.ok(red.y === yellow.y && green.y === blue.y && red.bottom < green.y);
     assert.ok(red.x === green.x && yellow.x === blue.x && red.right < yellow.x);
     await page.getByRole("button", {name:"GREEN"}).click();
-    const modal = page.locator("#winnerModal .modal");
+    const modal = page.locator(".results-table");
     await modal.waitFor({timeout: 4000});
+    await page.locator('.place-toast[data-place="1"]').waitFor({ timeout: 1500 });
+    await page.locator(".place-toast").waitFor({state: "hidden"});
     assert.equal(round.activeColor, "GREEN");
     assert.equal(round.winnerId, "a");
     assert.equal(await modal.locator(".rank-cards").last().innerText(), "1 card left");
@@ -60,14 +70,25 @@ try {
     round.players.forEach((p, i) => p.hand = [reds[i + 1]]);
     round = playCard(round, {playerId:"d", cardId:reds[4].id});
     await page.reload();
+    await page.locator('.opponent[data-place="1"]').waitFor();
+    assert.equal(await page.locator(".place-toast, .game-confetti").count(), 0);
     await page.locator(".hand-card:enabled").click();
+    await page.locator('.place-toast[data-place="2"]').waitFor({timeout: 1500});
+    await page.waitForTimeout(600);
+    await page.screenshot({path: "test-output/second-" + width + ".png"});
     await page.getByText(/You finished #2/).waitFor({timeout:4000});
     assert.equal(await modal.count(), 0);
     round = playCard(round, {playerId:"b", cardId:reds[2].id});
-    await page.reload();
+    await page.locator(".place-toast").waitFor({state:"hidden"});
+    await stream.fulfill({json: {events:[{type:"ROUND_FINISHED",payload:{playerId:"b"}}],cursor:"2"}});
     await modal.waitFor({timeout:4000});
+    assert.equal(await page.locator(".place-toast, .game-confetti, [role=dialog]").count(), 0);
     assert.deepEqual(round.finishOrder, ["d","a","b"]);
     assert.deepEqual(await modal.locator(".rank-player").allTextContents(), ["Asha","Test","Ayush Mehta"]);
+    await page.goto(new URL("/lobby/ABC123", page.url()).href);
+    const invite = page.locator(".lobby-nxt2-invite-row");
+    await invite.screenshot({path: "test-output/invite-" + width + ".png",timeout:8000});
+    assert.ok(await invite.getByText("Share link").isVisible());
     console.log(width, "Reverse, Wild color selection, spectating and podium passed");
   }));
 } finally { await browser.close(); }

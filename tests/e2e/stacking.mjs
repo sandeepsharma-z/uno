@@ -27,7 +27,7 @@ try {
       state.players.forEach(p => p.displayName = p.id);
       await route.fulfill({ json: { match: { id: "test", roomId: "r" }, round: { number: 1, state } } });
     });
-    for (const amount of [2, 4]) {
+    for (const [amount, response] of [[2, 2], [4, 4], [2, 4]]) {
       const deck = createGameDeck();
       const kind = amount === 2 ? "DRAW_TWO" : "WILD_DRAW_FOUR";
       const stack = deck.filter(c => c.kind === kind);
@@ -36,7 +36,7 @@ try {
       Object.assign(round, { phase: "AWAITING_PLAY", activeColor: "RED", currentPlayerIndex: 0, direction: 1,
         discardPile: [spare[0]], drawPile: deck.filter(c => c.color === "GREEN" && c.kind === "NUMBER") });
       round.players[0].hand = [stack[0], spare[1]];
-      round.players[1].hand = [stack[1], spare[2]];
+      round.players[1].hand = [response === amount ? stack[1] : deck.find(c => c.kind === "WILD_DRAW_FOUR"), spare[2]];
       round.players[2].hand = [spare[3], spare[4], spare[5]];
       viewer = "A";
       await page.goto(url);
@@ -45,8 +45,9 @@ try {
       await page.getByText("UNO!", { exact: true }).first().waitFor();
       for (const player of ["A", "B"]) {
         if (player === "B") { viewer = player; await page.goto(url); }
-        await page.locator(".hand-card:enabled").filter({ has: page.locator(`img[alt$="+${amount}"]`) }).click();
-        if (amount === 4) await page.getByRole("button", { name: player === "A" ? "BLUE" : "YELLOW", exact: true }).click();
+        const played = player === "A" ? amount : response;
+        await page.locator(".hand-card:enabled").filter({ has: page.locator(`img[alt$="+${played}"]`) }).click();
+        if (played === 4) await page.getByRole("button", { name: player === "A" ? "BLUE" : "YELLOW", exact: true }).click();
         await page.waitForFunction(() => document.querySelectorAll(".hand-card").length === 1);
         assert.ok(await uno.isDisabled());
         assert.equal(round.unoCatchWindow?.targetPlayerId, player === "A" ? undefined : "B");
@@ -54,6 +55,8 @@ try {
       viewer = "C";
       events = undefined;
       await page.goto(url);
+      await page.getByRole("button", {name:"Catch UNO"}).waitFor();
+      if (response !== amount) await page.screenshot({path: "test-output/catch-" + width + ".png"});
       await page.getByText("Catch UNO", { exact: true }).click();
       await page.getByText("Catch UNO", { exact: true }).waitFor({ state: "hidden" });
       assert.equal(round.players[1].hand.length, 5);
@@ -63,12 +66,12 @@ try {
       }}] } });
       await page.waitForFunction(() => window.played.includes("caught.mp3"));
       assert.equal(await page.locator(".hand-card:enabled").count(), 0);
-      await page.getByRole("button", { name: "Draw " + amount * 2, exact: true }).click();
+      await page.getByRole("button", { name: "Draw " + (amount + response), exact: true }).click();
       await page.locator(".wild-choice").waitFor({ state: "detached" });
-      assert.equal(round.players[2].hand.length, 3 + amount * 2);
+      assert.equal(round.players[2].hand.length, 3 + (amount + response));
       assert.equal(round.currentPlayerIndex, 0);
-      if (amount === 4) assert.equal(round.activeColor, "YELLOW");
-      console.log(width, "UNO, catch and stack", amount, "passed");
+      if (response === 4) assert.equal(round.activeColor, "YELLOW");
+      console.log(width, "UNO, catch and stack", amount, response, "passed");
     }
   }));
 } finally { await browser.close(); }

@@ -153,6 +153,18 @@ describe("podium", () => {
       expect(projectRoundForPlayer(state, "0").finishOrder).toEqual([String(n - 1), "0", "1"].slice(0, n));
     });
   }
+  it("ends immediately when third place goes out with a +4", () => {
+    let state = race(5);
+    state.players[2]!.hand = [card("four", null, "WILD_DRAW_FOUR")];
+    state = playCard(state, { playerId: "0", cardId: "0" });
+    state = playCard(state, { playerId: "1", cardId: "1" });
+    state = playCard(state, { playerId: "2", cardId: "four", chosenColor: "BLUE" });
+    expect(state.phase).toBe("FINISHED");
+    expect(state.finishOrder).toEqual(["0", "1", "2"]);
+    expect(state.pendingWildFour).toBeNull();
+    expect(state.players[3]!.hand).toHaveLength(5);
+  });
+
   it("keeps finishers out of the shuffle and two-player reverse", () => {
     let state = race(3);
     state.players[1]!.hand.push({...card("s", null, "WILD"), wildVariant: "SHUFFLE"});
@@ -163,7 +175,7 @@ describe("podium", () => {
     state.players[1]!.hand[0] = card("r","RED","REVERSE");
     expect(playCard(state, {playerId:"1",cardId:"r"}).currentPlayerIndex).toBe(1);
   });
-  it("skips a finisher after a penalty and waits for third place to resolve", () => {
+  it("skips a finisher after a penalty and settles the final penalty automatically", () => {
     let state = race(5);
     state.players[0]!.hand = [card("two","RED","DRAW_TWO")];
     state.players[3]!.hand = [card("four",null,"WILD_DRAW_FOUR")];
@@ -171,8 +183,8 @@ describe("podium", () => {
     state = drawCard(state, "1");
     state = playCard(state, {playerId:"2",cardId:"2"});
     state = playCard(state, {playerId:"3",cardId:"four",chosenColor:"BLUE"});
-    expect(state.winnerId).toBeNull();
-    state = acceptWildDrawFour(state, "4");
+    expect(state.players[4]!.hand).toHaveLength(5);
+    expect(state.phase).toBe("FINISHED");
     expect(state.finishOrder).toEqual(["0","2","3"]);
     expect(state.winnerId).toBe("0");
   });
@@ -271,7 +283,15 @@ describe("turn actions", () => {
     expect(resolved.pendingDrawAmount).toBe(0);
     expect(resolved.currentPlayerIndex).toBe(0);
     first.players[1]!.hand.push(card("four", null, "WILD_DRAW_FOUR"));
-    expect(() => playCard(first, { playerId: "p2", cardId: "four", chosenColor: "RED" })).toThrow();
+    expect(() => playCard(first, { playerId: "p2", cardId: "four" })).toThrow();
+    const mixed = playCard(first, { playerId: "p2", cardId: "four", chosenColor: "GREEN" });
+    expect(mixed.pendingDrawAmount).toBe(0);
+    expect(mixed.pendingWildFour?.amount).toBe(6);
+    expect(mixed.activeColor).toBe("GREEN");
+    expect(() => challengeWildDrawFour(mixed, "p3")).toThrow();
+    const accepted = acceptWildDrawFour(mixed, "p3");
+    expect(accepted.players[2]!.hand).toHaveLength(8);
+    expect(accepted.currentPlayerIndex).toBe(0);
   });
 
   it("stacks only +4, requires a color each time and skips the player drawing eight", () => {
