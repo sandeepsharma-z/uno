@@ -109,7 +109,7 @@ export function soundForCard(card?: Partial<Card> | null): GameSound {
 
 export const CARD_FLIGHT_MS = 480;
 
-export function animateCardTransfer(from: Element | null, to: Element | null, card?: Partial<Card> | null, count = 1, origin?: DOMRect): void {
+export function animateCardTransfer(from: Element | null, to: Element | null, card?: Partial<Card> | null, count = 1, origin?: DOMRect, gapMs = 120): void {
   if (!from || !to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const source = origin ?? from.getBoundingClientRect();
   const target = to.getBoundingClientRect();
@@ -139,7 +139,7 @@ export function animateCardTransfer(from: Element | null, to: Element | null, ca
         { transform: `translate3d(${dx * .48}px,${dy * .48 - 55}px,0) scale(1.12) rotate(5deg)`, opacity: 1, offset: .48 },
         { transform: `translate3d(${dx}px,${dy}px,0) scale(${card ? target.width / 52 : .62}) rotate(-3deg)`, opacity: .8 },
       ], { duration: CARD_FLIGHT_MS, easing: "cubic-bezier(.32,.15,.35,1)" }).finished.finally(() => flying.remove());
-    }, index * Math.min(120, 850 / count));
+    }, index * Math.min(gapMs, 850 / count));
   }
 }
 
@@ -171,7 +171,7 @@ export function animateGameCall(label: "UNO!" | "CATCH!"): void {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const call = document.createElement("div");
   call.className = `game-call-impact ${label === "CATCH!" ? "is-catch" : "is-uno"}`;
-  call.textContent = label;
+  call.textContent = label === "CATCH!" ? "CATCH! +4" : label;
   call.setAttribute("aria-hidden", "true");
   document.body.appendChild(call);
   window.setTimeout(() => call.remove(), 1050);

@@ -730,7 +730,7 @@
 
   function staticCatchUno() {
     const target = staticGameState.players.find(
-      (player) => player.unoCalled && player.id !== staticGameState.viewerId,
+      (player) => player.id === staticGameState.unoTargetPlayerId && !player.unoCalled && player.id !== staticGameState.viewerId,
     );
 
     if (!target) {
@@ -738,11 +738,12 @@
       return;
     }
 
-    target.cardCount += 2;
+    target.cardCount += 4;
+    staticGameState.unoTargetPlayerId = null;
 
     target.unoCalled = false;
 
-    toast(`${target.name} caught! +2 cards`);
+    toast(`${target.name} caught! +4 cards`);
 
     addLog(`${target.name} was caught`);
 

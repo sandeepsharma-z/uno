@@ -298,7 +298,7 @@ body:has(#winnerModal) .game-confetti { opacity: .35; }
 @keyframes spin-card { from { rotate: var(--spin); scale: .3; } 62% { rotate: 0deg; scale: 1.12; opacity: 1; } to { scale: .8; opacity: 0; } }
 @keyframes sweep { from { translate: -70% 0; opacity: 0; } 32%,65% { translate: 0; opacity: 1; } to { translate: 70% 0; opacity: 0; } }
 .game-call-impact { position: fixed; z-index: 10040; top: 50%; left: 50%; pointer-events: none; padding: .2em .42em; border: clamp(5px,1vw,12px) solid #fff; border-radius: 28px; color: #fff; background: #e42643; font: 1000 clamp(64px,17vw,190px)/.9 "Nunito Sans",sans-serif; font-style: italic; letter-spacing: -.07em; text-shadow: 0 8px 0 rgba(0,0,0,.25); box-shadow: 0 28px 90px rgba(0,0,0,.65); transform: translate(-50%,-50%); animation: game-call-pop 1s cubic-bezier(.15,.8,.2,1) forwards; }
-.game-call-impact.is-catch { color: #151836; background: #ffd22e; font-size: clamp(48px,13vw,140px); }
+.game-call-impact.is-catch { color: #151836; background: #ffd22e; font-size: clamp(32px,11vw,118px); white-space: nowrap; }
 @keyframes game-call-pop { 0% { transform: translate(-50%,-50%) scale(4) rotate(-12deg); opacity: 0; } 35% { transform: translate(-50%,-50%) scale(.82) rotate(4deg); opacity: 1; } 58% { transform: translate(-50%,-50%) scale(1.08) rotate(-2deg); } 78% { opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1.45); opacity: 0; } }
 
 @media (max-width: 640px) {

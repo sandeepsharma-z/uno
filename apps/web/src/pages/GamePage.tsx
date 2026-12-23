@@ -65,12 +65,15 @@ function Table() {
           const labels = batch.events.map(event => {
             const actor = game?.round.state.players.find(p => p.id === event.payload.playerId);
             const card = event.payload.topCard as Card | undefined;
+            if (event.type === "CATCH_UNO") return catchMessage(event.payload, game?.round.state.players ?? []);
             const move = card ? "played " + (card.color ? card.color.toLowerCase() + " " : "") + cardLabel(card)
               : event.type.toLowerCase().replaceAll("_", " ");
             return (actor?.displayName ?? "Game") + " · " + move;
           });
           setLogs(items => [...labels.reverse(), ...items].slice(0, 8));
-          if (!document.hidden) batch.events.slice(-2).forEach(event => handleEventEffect(event.type, event.payload));
+          if (!document.hidden) batch.events.forEach((event, i) => {
+            if (event.type === "CATCH_UNO" || i >= batch.events.length - 2) handleEventEffect(event.type, event.payload);
+          });
         } catch {
           if (!controller.signal.aborted) await new Promise(resolve => setTimeout(resolve, 350));
         }
@@ -250,7 +253,11 @@ function Table() {
     } else if (type === "CALL_UNO") {
       playGameSound("uno"); animateGameCall("UNO!"); gameVibrate([60, 30, 100]); showNotice(`${actorName} called UNO!`);
     } else if (type === "CATCH_UNO") {
-      playGameSound("catch"); animateGameCall("CATCH!"); animateDrawResults(payload); gameVibrate([100, 40, 100]); showNotice(`${actorName} caught UNO!`);
+      playGameSound("catch");
+      animateGameCall("CATCH!");
+      animateDrawResults(payload, null, true);
+      gameVibrate([100, 40, 100]);
+      showNotice(catchMessage(payload, state?.players ?? []));
     } else if (type === "ACCEPT_WILD_FOUR" || type === "CHALLENGE_WILD_FOUR") {
       playGameSound("wild-four"); animateDrawResults(payload); gameVibrate([45, 30, 45]);
       const amount = Array.isArray(payload.draws) ? payload.draws[0]?.count : 4;
@@ -258,7 +265,7 @@ function Table() {
     }
   }
 
-  function animateDrawResults(payload: Record<string, unknown>, fallbackTarget: Element | null = null) {
+  function animateDrawResults(payload: Record<string, unknown>, fallbackTarget: Element | null = null, caught = false) {
     const draws = Array.isArray(payload.draws) ? payload.draws : [];
     if (draws.length === 0 && fallbackTarget) {
       animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), fallbackTarget, null);
@@ -274,13 +281,19 @@ function Table() {
         ? document.querySelector(".unomgb-x-hand-zone")
         : document.querySelector(`[data-player-id="${draw.playerId}"]`);
       window.setTimeout(() => {
-        animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), target, null, count);
+        animateCardTransfer(document.querySelector(".unomgb-x-draw-pile"), target, null, count, undefined, caught ? 200 : 120);
         if (count > 1) animatePenaltyTarget(target, count);
       }, (fallbackTarget ? 0 : 340) + drawIndex * 120);
     });
   }
 
   function showNotice(message: string) { setNotice(message); window.setTimeout(() => setNotice((current) => current === message ? "" : current), 2200); }
+}
+
+function catchMessage(payload: Record<string, unknown>, players: {id: string; displayName: string}[]) {
+  const draw = Array.isArray(payload.draws) ? payload.draws[0] : undefined;
+  const target = players.find(p => p.id === draw?.playerId);
+  return `${target?.displayName ?? "Player"} missed UNO! +${draw?.count ?? 4} cards`;
 }
 
 function ColorModal({ title, choose, cancel }: { title: string; choose: (color: CardColor) => void; cancel?: () => void }) {
