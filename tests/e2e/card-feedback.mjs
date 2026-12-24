@@ -80,32 +80,46 @@ try {
       if (!card.color) assert.equal(await page.locator(".chosen-color").textContent(), state.activeColor);
       await impact.waitFor({ state: "detached", timeout: 2000 });
     }
+    await page.screenshot({path: "test-output/sound-" + width + ".png"});
+    await page.waitForTimeout(5500);
+    assert.equal(await page.evaluate(() => window.played.includes("2-3secwait.mp3")), false);
     const heard = file => page.waitForFunction(name => window.played.includes(name), file, { timeout: 6500 });
     for (const file of ["swadikha.mp3", "block-card.mp3", "reverse-fart-2.mp3", "wild-yeah-boy.mp3", "2-3secwait.mp3"]) await heard(file);
     assert.equal(await page.evaluate(() => window.played.filter(f => f === "turnother-card1.mp3").length), 6);
-    async function send(type) {
+    async function send(type, draws = []) {
       for (let i = 0; !pending && i < 100; i++) await page.waitForTimeout(25);
       const route = pending;
       pending = undefined;
       state.version++;
-      await route.fulfill({ json: { snapshot, events: [{ type, payload: { playerId: "b" } }] } });
+      await route.fulfill({ json: { snapshot, events: [{ type, payload: { playerId: "b", draws } }] } });
     }
     await send("CALL_UNO");
     await heard("unohit-maleuno.mp3");
+    state.players[1].cardCount = 8;
+    await send("DRAW_CARD", [{playerId:"b", count:1}]);
     state.players[1].cardCount = 10;
-    await send("DRAW_CARD");
+    await send("DRAW_CARD", [{playerId:"b", count:2}]);
+    await page.waitForTimeout(450);
+    assert.equal(await page.evaluate(() => window.played.includes("10+cards.mp3")), false);
+    state.players[1].cardCount = 20;
+    await send("ACCEPT_WILD_FOUR", [{playerId:"b", count:10}]);
     await heard("10+cards.mp3");
     const toggle = page.locator(".unomgb-x-sound-enable-button");
+    assert.equal(await toggle.innerText(), "");
     await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
     await send("CALL_UNO");
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => window.played.filter(f => f === "unohit-maleuno.mp3").length), 1);
     await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+    await send("CALL_UNO");
+    await page.waitForFunction(() => window.played.filter(f => f === "unohit-maleuno.mp3").length === 2);
     state.winnerId = "a";
     state.finishOrder = ["a", "b"];
     await send("ROUND_FINISHED");
     await heard("gameover.mp3");
-    console.log(width, "six card effects, MP3 playback, idle, hand count, mute and game over passed");
+    console.log(width, "six card effects, MP3 playback, idle, penalty, mute and unmute and game over passed");
     await page.close();
   }));
 } finally {

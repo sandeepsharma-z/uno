@@ -530,7 +530,8 @@ function eventTypeFor(actionType: string, state: RoundState): string {
 
 function publicEventPayload(actionType: string, playerId: string, previousState: RoundState, state: RoundState): Prisma.InputJsonValue {
   const player = state.players.find((item) => item.id === playerId)!;
-  const tracksDraws = (actionType === "play-card" && state.discardPile.at(-1)?.kind === "DRAW_TWO") || ["draw-card", "catch-uno", "accept-wild-four", "challenge-wild-four"].includes(actionType);
+  const playedKind = state.discardPile.at(-1)?.kind;
+  const tracksDraws = (actionType === "play-card" && (playedKind === "DRAW_TWO" || playedKind === "WILD_DRAW_FOUR")) || ["draw-card", "catch-uno", "accept-wild-four", "challenge-wild-four"].includes(actionType);
   const draws = tracksDraws ? state.players.flatMap((nextPlayer) => {
     const previousPlayer = previousState.players.find((item) => item.id === nextPlayer.id);
     const count = Math.max(0, nextPlayer.hand.length - (previousPlayer?.hand.length ?? nextPlayer.hand.length));

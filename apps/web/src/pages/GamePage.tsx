@@ -75,6 +75,8 @@ function Table() {
           });
           setLogs(items => [...labels.reverse(), ...items].slice(0, 8));
           if (!document.hidden) batch.events.forEach((event, i) => {
+            const draws = event.payload.draws;
+            if (Array.isArray(draws) && draws.some(draw => draw?.count >= 10)) playGameSound("large");
             if (event.type === "CATCH_UNO" || i >= batch.events.length - 2) handleEventEffect(event.type, event.payload);
           });
         } catch {
@@ -111,14 +113,15 @@ function Table() {
   const state = game?.round.state;
   const isMyTurn = Boolean(me && !state?.winnerId && state?.currentPlayerId === me.id);
 
-  const counts = useRef(new Map<string, number>());
   useEffect(() => {
-    if (!state) return;
-    const gained = state.players.some(p => p.cardCount >= 10 &&
-      p.cardCount > (counts.current.get(p.id) ?? p.cardCount));
-    counts.current = new Map(state.players.map(p => [p.id, p.cardCount]));
-    if (gained && !document.hidden) playGameSound("large");
-  }, [state]);
+    const resume = () => { if (!document.hidden) void unlockGameAudio(); };
+    document.addEventListener("visibilitychange", resume);
+    document.addEventListener("pointerdown", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      document.removeEventListener("pointerdown", resume);
+    };
+  }, []);
 
   useEffect(() => {
     if (!state?.currentPlayerId || state.winnerId) return;
@@ -128,7 +131,7 @@ function Table() {
     previousTurn.current = state.currentPlayerId;
     const timer = window.setTimeout(() => {
       if (!document.hidden) playGameSound("wait");
-    }, 6000);
+    }, 10000);
     return () => window.clearTimeout(timer);
   }, [state?.currentPlayerId, state?.winnerId, state?.version, isMyTurn]);
 
@@ -163,7 +166,12 @@ function Table() {
     catch (reason) { if (played) flyingCards.current.delete(played.id); playGameSound("error"); gameVibrate(90); setError(reason instanceof Error ? reason.message : "Action was rejected."); await refresh(); }
     finally { setBusy(false); }
   }
-  async function toggleSound() { const next = !soundOn; await setGameSoundEnabled(next); setSoundOn(next); if (next) playGameSound("turn-mine"); }
+  async function toggleSound() {
+    const next = !gameSoundEnabled();
+    setSoundOn(next);
+    await setGameSoundEnabled(next);
+    if (next && gameSoundEnabled()) playGameSound("card");
+  }
   function isPlayable(card: Card) {
     if (!state || state.winnerId) return false;
     if (state.phase === "AWAITING_WILD_FOUR_RESPONSE") {
@@ -189,8 +197,9 @@ function Table() {
   const stackOptions = ["DRAW_TWO", "WILD_DRAW_FOUR"]
     .filter(kind => hand.some(card => card.kind === kind && isPlayable(card)))
     .map(kind => kind === "DRAW_TWO" ? "+2" : "+4").join(" or ");
-  const podium = order.length ? order.map(id => state.players.find(p => p.id === id)!)
+  const podium = order.length ? order.slice(0, 3).map(id => state.players.find(p => p.id === id)!)
     : [...state.players].sort((a, b) => a.cardCount - b.cardCount).slice(0, 3);
+  const standings = [...podium, ...state.players.filter(p => !podium.includes(p))];
   const opponents = state.players.filter((player) => player.id !== me.id);
   const turnPlayer = state.players.find((player) => player.id === state.currentPlayerId);
 
@@ -201,7 +210,9 @@ function Table() {
       <div><small>YOU FINISHED</small><strong>{["", "1st", "2nd", "3rd"][celebration]} place!</strong></div>
     </div>, document.body)}
     {!state.winnerId && <div className="container-fluid unobsh-m-gboard-page">
-      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => exitDialog.current?.showModal()}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" onClick={() => void toggleSound()}>{soundOn ? "Sound On" : "Sound"}</button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
+      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => exitDialog.current?.showModal()}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" aria-label="Game sound" aria-pressed={soundOn} title={soundOn ? "Mute" : "Unmute"} onClick={() => void toggleSound()}>
+          <i className={soundOn ? "ph ph-speaker-high" : "ph ph-speaker-slash"} aria-hidden="true" />
+        </button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
       <section className="unomgb-x-opponents" aria-label="Players">
         {[me, ...opponents].map(player => {
           const self = player.id === me.id;
@@ -273,13 +284,18 @@ function Table() {
       </form>
     </dialog>
     {state.winnerId && <section className="results-page" aria-labelledby="results-title">
+      <div className="results-sky" aria-hidden="true">
+        {Array.from({ length: 30 }, (_, i) => <i key={i} style={{
+          left: (i * 37 % 100) + "%", animationDelay: -(i * 1.73) + "s", animationDuration: (5 + i % 5) + "s"
+        }} />)}
+      </div>
       <div className="results-table">
         <small>FINAL STANDINGS</small>
         <h2 id="results-title">Game over</h2>
         <div className="ranking-list">
-          {podium.map((player, index) =>
-            <div key={player.id} data-place={index + 1} data-self={player.id === me.id}>
-              <span className="rank-number">{index + 1}</span>
+          {standings.map((player, index) =>
+            <div key={player.id} data-place={index < 3 ? index + 1 : undefined} data-self={player.id === me.id}>
+              {index < 3 ? <span className="rank-number">{index + 1}</span> : <i className="ph ph-user rank-icon" aria-hidden="true" />}
               <strong className="rank-player" title={player.displayName}>{player.displayName}</strong>
               <span className="rank-cards">{player.cardCount} {player.cardCount === 1 ? "card" : "cards"} left</span>
             </div>)}

@@ -65,13 +65,13 @@ function playClip(ctx: AudioContext, key: Clip) {
 
 function audio(): AudioContext | null {
   if (!enabled || !window.AudioContext) return null;
-  context ??= new AudioContext();
+  if (!context || context.state === 'closed') context = new AudioContext();
   return context;
 }
 
 export async function unlockGameAudio(): Promise<void> {
   const ctx = audio();
-  if (ctx?.state === "suspended") await ctx.resume().catch(() => undefined);
+  if (ctx && ctx.state !== "running") await ctx.resume().catch(() => undefined);
 }
 
 export function gameSoundEnabled(): boolean { return enabled; }

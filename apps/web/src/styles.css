@@ -5,6 +5,15 @@
 @import url('/css/style.css');
 
 #root { min-height: 100%; }
+.lobby-card .input-wrap input::placeholder { color: #9fb4d0; opacity: .72; }
+.lobby-card .input-wrap input:focus::placeholder { opacity: 0; }
+.unomgb-x-game-header .unomgb-x-header-actions .unomgb-x-sound-enable-button {
+  display: inline-grid; place-items: center; padding: 0; flex: 0 0 50px;
+  min-width: 50px; width: 50px; font-size: 24px; color: white;
+}
+.unomgb-x-sound-enable-button[aria-pressed="false"] {
+  background: #183659; border-color: #77a7d4;
+}
 .play-art {
   width: min(96vw, 1669px);
   aspect-ratio: 1669 / 942;
@@ -131,7 +140,40 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
     100% { opacity: 0; translate: 0 -20px; }
   }
 }
-.results-page { min-height: 100svh; display: grid; place-items: center; padding: 16px; background: #06143388; }
+.results-page {
+  position: relative; isolation: isolate; min-height: 100svh; display: grid;
+  place-items: center; padding: 16px; background: #06143388;
+}
+.results-sky {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 50% 30%, #037edb88, #050d32bb);
+}
+.results-sky::before {
+  content: ""; position: absolute; width: 160vmax; aspect-ratio: 1;
+  top: 50%; left: 50%; translate: -50% -50%;
+  background: repeating-conic-gradient(#7beaff1c 0deg, transparent 9deg 18deg);
+  mask-image: radial-gradient(closest-side, #000, transparent 85%);
+  animation: results-rays 70s linear infinite;
+}
+.results-sky i {
+  position: absolute; top: -20px; width: 7px; height: 14px; border-radius: 2px;
+  background: #ffda53; animation: results-fall linear infinite;
+}
+.results-sky i:nth-child(3n) { background: #4ce3ff; }
+.results-sky i:nth-child(3n+1) { background: #ff597e; }
+.results-sky i:nth-child(even) { width: 5px; height: 9px; }
+@keyframes results-rays { to { rotate: 360deg; } }
+@keyframes results-fall {
+  0% { transform: translateY(0) rotate(0); }
+  50% { transform: translate(22px, 52svh) rotate(240deg) rotateY(135deg); }
+  100% { transform: translate(-15px, 110svh) rotate(510deg) rotateY(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .results-sky::before, .results-sky i { animation: none; }
+}
+.results-table .rank-icon { flex: 0 0 30px; font-size: 19px; color: #98bbdf; }
+.results-table .ranking-list > div:not([data-place]) { padding-block: 9px; }
+.results-table .ranking-list > div[data-self=true]:not([data-place]) { border-color: #68c7ff; }
 .exit-dialog, .results-table {
   width: min(100%, 440px); padding: clamp(16px, 4vw, 28px); text-align: center;
   background: linear-gradient(150deg, #122f5a, #070e25); border: 1px solid #77bfff66;
@@ -152,14 +194,14 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
 .results-table h2 { font-size: 36px; }
 .results-table button { width: 100%; margin-top: 10px; }
 .results-table #restartButton { color: #30200b; background: linear-gradient(#ffe472,#ffbb16); }
-.results-table .ranking-list { display: grid; gap: 9px; margin: 22px 0 12px; }
+.results-table .ranking-list { display: grid; gap: 9px; margin: 22px 0 12px; max-height: max(210px, 100svh - 345px); overflow-y: auto; scrollbar-width: thin; }
 .results-table .ranking-list > div {
   display: flex; align-items: center; gap: 10px; padding: 12px; background: #ffffff09;
   border-radius: 13px; border: 1px solid #ffffff22;
 }
 .results-table .ranking-list [data-self=true] { border-color: var(--medal); }
 .results-table .rank-number { background: var(--medal); border-radius: 50%; flex: 0 0 30px; line-height: 30px; font-weight: 900; color: #081e3f; }
-.results-table .rank-player { text-align: left; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.results-table .rank-player { text-align: left; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .results-table .rank-cards { color: #b2cbe7; font-size: 12px; }
 .winner-actions { display: grid; gap: 10px; margin-top: 18px; }
 .unomgb-x-pass-button { min-height: 34px; padding: 6px 12px; border: 1px solid rgba(24,185,217,.45); border-radius: 9px; color: white; background: rgba(10,52,101,.88); font-weight: 900; }

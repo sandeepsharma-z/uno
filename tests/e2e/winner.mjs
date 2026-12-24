@@ -27,7 +27,7 @@ try {
         round = playCard(round, { ...req.postDataJSON().payload, playerId: "a" });
       }
       const state = projectRoundForPlayer(round, "a");
-      state.players.forEach(p => p.displayName = ({a:"Test", b:"Ayush Mehta", c:"Ravi", d:"Asha"})[p.id]);
+      state.players.forEach(p => p.displayName = ({a:"Test", b:"Ayush Mehta", c:"Ravi", d:"Asha"})[p.id] ?? p.id);
       await route.fulfill({ json: { match: { id: "test", roomId: "r", hostPlayerId: "a" }, round: { number: 1, state } } });
     });
     await page.goto((process.env.E2E_BASE_URL ?? "http://localhost:4186") + "/game/test");
@@ -84,11 +84,30 @@ try {
     await modal.waitFor({timeout:4000});
     assert.equal(await page.locator(".place-toast, .game-confetti, [role=dialog]").count(), 0);
     assert.deepEqual(round.finishOrder, ["d","a","b"]);
-    assert.deepEqual(await modal.locator(".rank-player").allTextContents(), ["Asha","Test","Ayush Mehta"]);
+    assert.deepEqual(await modal.locator(".rank-player").allTextContents(), ["Asha","Test","Ayush Mehta","Ravi"]);
+    assert.equal(await modal.locator(".rank-number").count(), 3);
+    await page.screenshot({path:"test-output/results-"+width+".png"});
+    for (let i = 4; i < 10; i++) {
+      round.players.push({ ...round.players[2], id: "guest" + i });
+    }
+    await page.reload();
+    await modal.waitFor({timeout: 4000});
+    assert.equal(await modal.locator(".rank-player").count(), 10);
+    assert.equal(await modal.locator(".rank-number").count(), 3);
+    await modal.locator(".rank-player").last().scrollIntoViewIfNeeded();
     await page.goto(new URL("/lobby/ABC123", page.url()).href);
     const invite = page.locator(".lobby-nxt2-invite-row");
     await invite.screenshot({path: "test-output/invite-" + width + ".png",timeout:8000});
     assert.ok(await invite.getByText("Share link").isVisible());
+    await page.goto(new URL("/play", page.url()).href);
+    const field = page.getByPlaceholder("Friday Night Game");
+    const opacity = () => field.evaluate(el => getComputedStyle(el,"::placeholder").opacity);
+    await field.waitFor();
+    assert.ok(Number(await opacity()) < 1);
+    await field.click();
+    assert.equal(await opacity(), "0");
+    await field.blur();
+    assert.ok(Number(await opacity()) > 0);
     console.log(width, "Reverse, Wild color selection, spectating and podium passed");
   }));
 } finally { await browser.close(); }
