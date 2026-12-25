@@ -38,9 +38,20 @@ try {
       round.players[0].hand = [stack[0], spare[1]];
       round.players[1].hand = [response === amount ? stack[1] : deck.find(c => c.kind === "WILD_DRAW_FOUR"), spare[2]];
       round.players[2].hand = [spare[3], spare[4], spare[5]];
+      const uno = page.locator(".unomgb-x-uno-head-button");
+      if (amount === 2 && response === 2) {
+        viewer = "B";
+        await page.goto(url);
+        assert.ok(await uno.isDisabled());
+        viewer = "C";
+        round.currentPlayerIndex = 2;
+        await page.goto(url);
+        assert.ok(await uno.isDisabled());
+        round.currentPlayerIndex = 0;
+      }
       viewer = "A";
       await page.goto(url);
-      const uno = page.locator(".unomgb-x-uno-head-button");
+      assert.ok(await uno.isEnabled());
       await uno.click();
       await page.getByText("UNO!", { exact: true }).first().waitFor();
       for (const player of ["A", "B"]) {

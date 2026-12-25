@@ -225,6 +225,7 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   if (next.phase !== "AWAITING_PLAY" && !four) throw new GameRuleError("INVALID_PHASE", "The round is waiting for another decision.");
   const playerIndex = playerIndexById(next, input.playerId);
   const isJumpIn = playerIndex !== next.currentPlayerIndex;
+  if (input.callUno) assertUnoCall(next, playerIndex);
   if (isJumpIn && (!next.rules.jumpIn || next.pendingDrawAmount > 0)) {
     throw new GameRuleError("OUT_OF_TURN", "It is not this player's turn.");
   }
@@ -278,10 +279,16 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
     const targetIndex = playerIndexById(next, input.targetPlayerId);
     if (targetIndex === playerIndex || next.finishOrder?.includes(input.targetPlayerId)) throw new GameRuleError("INVALID_SWAP_TARGET", "Choose another active player.");
     [player.hand, next.players[targetIndex]!.hand] = [next.players[targetIndex]!.hand, player.hand];
+    next.players[targetIndex]!.hasCalledUno = false;
+    if (player.hand.length !== 1) player.hasCalledUno = false;
   }
   if (player.hand.length && next.rules.sevenZero && card.kind === "NUMBER" && card.value === 0) {
     const hands = next.players.map((item) => item.hand);
-    for (const i of activeSeats(next)) next.players[i]!.hand = hands[moveIndex(next, i, -1)]!;
+    for (const i of activeSeats(next)) {
+      const recipient = next.players[i]!;
+      recipient.hand = hands[moveIndex(next, i, -1)]!;
+      if (i !== playerIndex || recipient.hand.length !== 1) recipient.hasCalledUno = false;
+    }
   }
 
   const out = player.hand.length === 0;
@@ -403,13 +410,18 @@ export function endTurnAfterDraw(state: RoundState, playerId: string): RoundStat
   return next;
 }
 
+function assertUnoCall(state: RoundState, index: number): void {
+  const player = state.players[index]!;
+  if (index !== state.currentPlayerIndex || player.hand.length !== 2 || player.hasCalledUno || state.phase === "FINISHED") {
+    throw new GameRuleError("UNO_NOT_AVAILABLE", "Call UNO once on your turn with exactly two cards.");
+  }
+}
+
 export function callUno(state: RoundState, playerId: string): RoundState {
   const next = cloneState(state);
-  const player = next.players[playerIndexById(next, playerId)]!;
-  if (player.hand.length !== 2 || player.hasCalledUno || next.phase === "FINISHED") {
-    throw new GameRuleError("UNO_NOT_AVAILABLE", "Call UNO once when you have two cards, before playing.");
-  }
-  player.hasCalledUno = true;
+  const index = playerIndexById(next, playerId);
+  assertUnoCall(next, index);
+  next.players[index]!.hasCalledUno = true;
   next.version += 1;
   return next;
 }

@@ -199,6 +199,17 @@ describe("turn actions", () => {
     expect(next.activeColor).toBe("RED");
   });
 
+  it("rejects standalone and inline UNO calls off turn or with three cards", () => {
+    const state = fixture();
+    state.rules.jumpIn = true;
+    state.players[1]!.hand[0] = { ...state.discardPile.at(-1)!, id: "jump" };
+    expect(() => callUno(state, "p2")).toThrow(/on your turn/);
+    expect(() => playCard(state, { playerId: "p2", cardId: "jump", callUno: true })).toThrow(/on your turn/);
+    state.players[0]!.hand.push(card("third", "RED", "NUMBER", 1));
+    expect(() => callUno(state, "p1")).toThrow(/exactly two/);
+    expect(() => playCard(state, { playerId: "p1", cardId: "red-3", callUno: true })).toThrow(/exactly two/);
+  });
+
   it("allows UNO to be declared as part of the play", () => {
     const next = playCard(fixture(), { playerId: "p1", cardId: "red-3", callUno: true });
     expect(next.players[0]!.hasCalledUno).toBe(true);

@@ -88,12 +88,15 @@ try {
     assert.equal(await modal.locator(".rank-number").count(), 3);
     await page.screenshot({path:"test-output/results-"+width+".png"});
     for (let i = 4; i < 10; i++) {
-      round.players.push({ ...round.players[2], id: "guest" + i });
+      round.players.push({ ...round.players[2], id: "guest" + i,
+        hand: deck.slice(0, [7, 6, 3, 6, 8, 2][i - 4]) });
     }
     await page.reload();
     await modal.waitFor({timeout: 4000});
     assert.equal(await modal.locator(".rank-player").count(), 10);
     assert.equal(await modal.locator(".rank-number").count(), 3);
+    assert.deepEqual(await modal.locator(".rank-player").allTextContents(),
+      ["Asha", "Test", "Ayush Mehta", "Ravi", "guest9", "guest6", "guest5", "guest7", "guest4", "guest8"]);
     await modal.locator(".rank-player").last().scrollIntoViewIfNeeded();
     await page.goto(new URL("/lobby/ABC123", page.url()).href);
     const invite = page.locator(".lobby-nxt2-invite-row");

@@ -199,7 +199,9 @@ function Table() {
     .map(kind => kind === "DRAW_TWO" ? "+2" : "+4").join(" or ");
   const podium = order.length ? order.slice(0, 3).map(id => state.players.find(p => p.id === id)!)
     : [...state.players].sort((a, b) => a.cardCount - b.cardCount).slice(0, 3);
-  const standings = [...podium, ...state.players.filter(p => !podium.includes(p))];
+  const standings = [...podium, ...state.players.filter(p => !podium.includes(p))
+    .sort((a, b) => a.cardCount - b.cardCount)];
+  const canCallUno = isMyTurn && hand.length === 2 && me.cardCount === 2 && !me.hasCalledUno && !busy;
   const opponents = state.players.filter((player) => player.id !== me.id);
   const turnPlayer = state.players.find((player) => player.id === state.currentPlayerId);
 
@@ -212,7 +214,7 @@ function Table() {
     {!state.winnerId && <div className="container-fluid unobsh-m-gboard-page">
       <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => exitDialog.current?.showModal()}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" aria-label="Game sound" aria-pressed={soundOn} title={soundOn ? "Mute" : "Unmute"} onClick={() => void toggleSound()}>
           <i className={soundOn ? "ph ph-speaker-high" : "ph ph-speaker-slash"} aria-hidden="true" />
-        </button><button className="unomgb-x-uno-head-button" type="button" disabled={me.cardCount !== 2 || me.hasCalledUno || !!state.winnerId || busy} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
+        </button><button className="unomgb-x-uno-head-button" type="button" disabled={!canCallUno} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
       <section className="unomgb-x-opponents" aria-label="Players">
         {[me, ...opponents].map(player => {
           const self = player.id === me.id;
