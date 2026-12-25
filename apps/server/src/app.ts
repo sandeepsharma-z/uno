@@ -12,6 +12,8 @@ import { sessionRoutes } from "./routes/session.js";
 import { gameRoutes } from "./routes/game.js";
 
 export async function buildApp(config: AppConfig, options: { apiNotFoundHandler?: boolean } = {}) {
+  const allowedOrigins = new Set([new URL(config.APP_ORIGIN).origin]);
+  if (config.SECONDARY_APP_ORIGIN) allowedOrigins.add(new URL(config.SECONDARY_APP_ORIGIN).origin);
   const app = Fastify({
     logger: { level: config.LOG_LEVEL, redact: ["req.headers.cookie", "req.headers.authorization"] },
     trustProxy: config.TRUST_PROXY,
@@ -36,7 +38,7 @@ export async function buildApp(config: AppConfig, options: { apiNotFoundHandler?
   app.addHook("onRequest", async (request) => {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) return;
     const origin = request.headers.origin;
-    if (origin && new URL(origin).origin !== new URL(config.APP_ORIGIN).origin) {
+    if (origin && !allowedOrigins.has(origin)) {
       throw new ApiProblem(403, "VALIDATION_ERROR", "Request origin is not allowed.");
     }
   });
