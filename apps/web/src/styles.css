@@ -214,15 +214,39 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
 
 .deal-summary { font-size: 12px; color: #c6e5ff; line-height: 1.5; }
 .deal-summary strong { color: #ffdc59; }
-.card .shuffle-badge {
-  position: absolute;
-  inset: auto 0 21%;
-  padding: 3px 0;
-  color: white;
-  background: #142863;
-  font: 900 clamp(10px, 1vw, 14px) "Nunito Sans", sans-serif;
-  text-transform: uppercase;
-  pointer-events: none;
+/* The local seat stays centered while either side scrolls independently. */
+.unomgb-x-game-shell .unomgb-x-opponents {
+  --seat: clamp(170px, 16vw, 205px);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--seat) minmax(0, 1fr);
+  align-items: center; gap: 8px; overflow: visible; padding: 0;
+}
+.seat-side {
+  display: flex; gap: 8px; overflow-x: auto; padding-block: 7px;
+  scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #80d4ff77 transparent;
+}
+.seat-left { direction: rtl; }
+.seat-side .opponent {
+  direction: ltr; flex: 0 0 var(--seat); scroll-snap-align: start;
+}
+.unomgb-x-opponents > .opponent { width: 100%; min-width: 0; }
+@media (max-width: 768px) {
+  .unomgb-x-game-shell .unomgb-x-opponents { --seat: clamp(124px, 39vw, 164px); gap: 5px; }
+  .seat-side .opponent { min-width: min(var(--seat), 100%); flex-basis: min(var(--seat), 100%); }
+  .unomgb-x-opponents .opponent { padding: 6px; gap: 5px; }
+  .seat-side .opponent-avatar { display: none; }
+  .unomgb-x-opponents .opponent-meta strong { overflow-wrap: anywhere; }
+  .unomgb-x-opponents .opponent-meta small { font-size: 10px; }
+  .seat-side { gap: 5px; }
+  .seat-side .opponent-count { min-width: 27px; width: 27px; padding-inline: 1px; }
+  .lobby-nxt2-player-row .lobby-nxt2-player-online { display: inline-flex; color: #afc8e3; font-size: 11px; }
+  .lobby-nxt2-player-row .lobby-nxt2-player-actions { flex-direction: column; gap: 4px; align-items: flex-end; }
+  .lobby-nxt2-player-row .lobby-nxt2-player-name-row { flex-wrap: wrap; gap: 4px; }
+  .lobby-nxt2-player-row .lobby-nxt2-player-name { overflow-wrap: anywhere; white-space: normal; }
+}
+@media (max-width: 370px) {
+  .unomgb-x-opponents .opponent-avatar { display: none; }
+  .seat-side .opponent { flex-direction: column; align-items: start; gap: 3px; }
+  .seat-side .opponent-count { flex-direction: row; width: auto; gap: 3px; padding: 1px 4px; min-height: 0; }
 }
 .unomgb-x-draw-pile:disabled {
   border-color: #88e2ee;

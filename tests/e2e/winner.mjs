@@ -1,3 +1,4 @@
+import { observeSounds } from "./observe-sounds.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { createRound, createClassicDeck, playCard, projectRoundForPlayer } from "@unobash/game-engine";
@@ -9,6 +10,7 @@ const browser = await chromium.launch({
 try {
   await Promise.all([390, 1440].map(async width => {
     const page = await browser.newPage({ viewport: { width, height: 760 } });
+    await page.addInitScript(observeSounds);
     let stream;
     let round = createRound(["a", "b"]);
     const deck = createClassicDeck();
@@ -21,7 +23,7 @@ try {
       const req = route.request();
       if (req.url().includes("/events?")) { stream = route; return; }
       if (req.url().endsWith("/rooms/ABC123")) return route.fulfill({json: {room: {
-        id:"r", code:"ABC123", players:[{id:"a",displayName:"Test",isHost:true}], viewerPlayerId:"a", maxPlayers:4, startingHandSize:7
+        id:"r", code:"ABC123", players:[{id:"a",displayName:"Test",isHost:true},{id:"b",displayName:"Ayush Mehta",isHost:false}], viewerPlayerId:"a", maxPlayers:4, startingHandSize:7
       }}});
       if (req.url().endsWith("/play-card")) {
         round = playCard(round, { ...req.postDataJSON().payload, playerId: "a" });
@@ -72,8 +74,12 @@ try {
     await page.reload();
     await page.locator('.opponent[data-place="1"]').waitFor();
     assert.equal(await page.locator(".place-toast, .game-confetti").count(), 0);
+    const own = await page.locator(".opponent[data-self=true]").boundingBox();
+    assert.ok(Math.abs(own.x + own.width/2 - width/2) < 2);
+    await page.screenshot({path: "test-output/seats-" + width + ".png"});
     await page.locator(".hand-card:enabled").click();
     await page.locator('.place-toast[data-place="2"]').waitFor({timeout: 1500});
+    await page.waitForFunction(() => window.played.includes("gameover.mp3"), null, {timeout:4000});
     await page.waitForTimeout(600);
     await page.screenshot({path: "test-output/second-" + width + ".png"});
     await page.getByText(/You finished #2/).waitFor({timeout:4000});
@@ -102,6 +108,8 @@ try {
     const invite = page.locator(".lobby-nxt2-invite-row");
     await invite.screenshot({path: "test-output/invite-" + width + ".png",timeout:8000});
     assert.ok(await invite.getByText("Share link").isVisible());
+    assert.ok(await page.locator(".lobby-nxt2-player-online").first().isVisible());
+    await page.locator(".lobby-nxt2-players-card").screenshot({path: "test-output/status-"+width+".png"});
     await page.goto(new URL("/play", page.url()).href);
     const field = page.getByPlaceholder("Friday Night Game");
     const opacity = () => field.evaluate(el => getComputedStyle(el,"::placeholder").opacity);

@@ -91,8 +91,8 @@ describe("classic deck", () => {
 describe("112-card rounds", () => {
   it("accounts for every card at every supported player count and hand size", () => {
     const deck = createGameDeck();
-    expect(deck.filter(c => c.wildVariant === "SHUFFLE")).toHaveLength(1);
-    expect(deck.filter(c => c.wildVariant === "CUSTOM")).toHaveLength(3);
+    expect(deck.filter(c => c.wildVariant === "CUSTOM")).toHaveLength(4);
+    expect(deck.filter(c => c.kind === "WILD")).toHaveLength(8);
     for (let count = 2; count <= 10; count++) {
       for (const startingHandSize of [5, 7, 10]) {
         const ids = Array.from({ length: count }, (_, i) => String(i));
@@ -106,17 +106,15 @@ describe("112-card rounds", () => {
     }
   });
 
-  it("redistributes existing hands starting on the left and keeps the chosen color", () => {
-    const state = fixture();
-    const shuffle = createGameDeck().find(c => c.wildVariant === "SHUFFLE")!;
-    state.players[0]!.hand[1] = shuffle;
-    const next = playCard(state, { playerId: "p1", cardId: shuffle.id, chosenColor: "BLUE" });
-    expect(next.players.map(p => p.hand.length)).toEqual([1, 2, 2]);
-    expect(next.players.flatMap(p => p.hand.map(c => c.id)).sort()).toEqual(
-      state.players.flatMap(p => p.hand.filter(c => c !== shuffle).map(c => c.id)).sort());
-    expect(next.activeColor).toBe("BLUE");
-    expect(next.unoCatchWindow).toBeNull();
-    expect(next.drawPile).toEqual(state.drawPile);
+  it("uses the extra wilds for color selection without moving hands", () => {
+    for (const wild of createGameDeck().filter(c => c.wildVariant)) {
+      const state = fixture();
+      state.players[0]!.hand[1] = wild;
+      const next = playCard(state, { playerId: "p1", cardId: wild.id, chosenColor: "BLUE" });
+      expect(next.players.slice(1)).toEqual(state.players.slice(1));
+      expect(next.activeColor).toBe("BLUE");
+      expect(next.unoCatchWindow?.targetPlayerId).toBe("p1");
+    }
   });
 });
 
@@ -165,13 +163,11 @@ describe("podium", () => {
     expect(state.players[3]!.hand).toHaveLength(5);
   });
 
-  it("keeps finishers out of the shuffle and two-player reverse", () => {
+  it("keeps finishers out of two-player reverse", () => {
     let state = race(3);
-    state.players[1]!.hand.push({...card("s", null, "WILD"), wildVariant: "SHUFFLE"});
+    state.players[1]!.hand.push(card("s", null, "WILD"));
     state.players[2]!.hand.push(card("extra", "RED", "SKIP"));
     state = playCard(state, {playerId:"0", cardId:"0"});
-    const shuffled = playCard(state, {playerId:"1", cardId:"s", chosenColor:"GREEN"});
-    expect(shuffled.players.map(p => p.hand.length)).toEqual([0,1,2]);
     state.players[1]!.hand[0] = card("r","RED","REVERSE");
     expect(playCard(state, {playerId:"1",cardId:"r"}).currentPlayerIndex).toBe(1);
   });

@@ -297,18 +297,6 @@ export function playCard(state: RoundState, input: PlayCardInput): RoundState {
   const defer = seats.length === 2 || (next.finishOrder?.length ?? 0) >= 2;
   const pendingWinnerId = out && defer ? player.id : null;
 
-  if (card.wildVariant === "SHUFFLE" && !out) {
-    const cards = shuffleDeck(next.players.flatMap(p => p.hand));
-    next.unoCatchWindow = null;
-    for (const p of next.players) {
-      p.hand = [];
-      p.hasCalledUno = false;
-    }
-    // Deal to the left first, then resume play in the current direction.
-    const first = seats.indexOf(playerIndex) + 1;
-    cards.forEach((item, i) => next.players[seats[(first + i) % seats.length]!]!.hand.push(item));
-  }
-
   switch (card.kind) {
     case "SKIP":
       next.currentPlayerIndex = moveIndex(next, playerIndex, 2);

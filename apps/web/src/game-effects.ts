@@ -8,6 +8,8 @@ const clips = {
   reverse: "reverse-fart-2.mp3",
   "draw-two": "wild-yeah-boy.mp3",
   wait: "2-3secwait.mp3",
+  "wait-alt": "wait-alt.mp3",
+  "plus-four": "plus-four.mp3",
   large: "10+cards.mp3",
   uno: "unohit-maleuno.mp3",
   catch: "caught.mp3",
@@ -135,6 +137,7 @@ export function soundForCard(card?: Partial<Card> | null): GameSound {
   if (card?.kind === "SKIP") return "skip";
   if (card?.kind === "REVERSE") return "reverse";
   if (card?.kind === "DRAW_TWO") return "draw-two";
+  if (card?.kind === "WILD_DRAW_FOUR") return "plus-four";
   return "card";
 }
 

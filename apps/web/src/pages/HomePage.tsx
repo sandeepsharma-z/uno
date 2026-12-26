@@ -73,7 +73,7 @@ export function HomePage() {
       <div className="card-art-float play-art" />
     </div>
     <div className="container hero-container">
-      <header className="topbar"><a className="brand" href="/" aria-label="UnoBash home"><span className="brand-name">Uno<span> Bash</span></span></a><button className="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music" onClick={() => void toggleSound()}><span className="sound-icon"><i id="soundIcon" className={`ph ${soundOn ? "ph-speaker-high" : "ph-speaker-slash"}`} /></span><span id="soundText">{soundOn ? "Sound On" : "Sound Off"}</span></button></header>
+      <header className="topbar"><a className="brand" href="/" aria-label="UNO Clan home"><span className="brand-name">UNO<span> Clan</span></span></a><button className="sound-btn" id="soundBtn" type="button" aria-label="Toggle background music" onClick={() => void toggleSound()}><span className="sound-icon"><i id="soundIcon" className={`ph ${soundOn ? "ph-speaker-high" : "ph-speaker-slash"}`} /></span><span id="soundText">{soundOn ? "Sound On" : "Sound Off"}</span></button></header>
       <section className="hero-content">
         <div className="intro"><div className="eyebrow"><span /> PLAY TOGETHER <span /></div><h1>Same Game.<br /><strong>Bigger Fun.</strong></h1><p>Play UNO online with your friends. Create a room, join in seconds, and let the cards decide.</p></div>
         <div className="lobby-card">

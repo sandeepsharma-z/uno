@@ -81,10 +81,10 @@ try {
       await impact.waitFor({ state: "detached", timeout: 2000 });
     }
     await page.screenshot({path: "test-output/sound-" + width + ".png"});
-    await page.waitForTimeout(5500);
+    await page.waitForTimeout(10500);
     assert.equal(await page.evaluate(() => window.played.includes("2-3secwait.mp3")), false);
     const heard = file => page.waitForFunction(name => window.played.includes(name), file, { timeout: 6500 });
-    for (const file of ["swadikha.mp3", "block-card.mp3", "reverse-fart-2.mp3", "wild-yeah-boy.mp3", "2-3secwait.mp3"]) await heard(file);
+    for (const file of ["swadikha.mp3", "block-card.mp3", "reverse-fart-2.mp3", "wild-yeah-boy.mp3", "plus-four.mp3", "2-3secwait.mp3"]) await heard(file);
     assert.equal(await page.evaluate(() => window.played.filter(f => f === "turnother-card1.mp3").length), 6);
     async function send(type, draws = []) {
       for (let i = 0; !pending && i < 100; i++) await page.waitForTimeout(25);
@@ -95,6 +95,7 @@ try {
     }
     await send("CALL_UNO");
     await heard("unohit-maleuno.mp3");
+    await page.waitForFunction(() => window.played.includes("wait-alt.mp3"), null, {timeout: 19000});
     state.players[1].cardCount = 8;
     await send("DRAW_CARD", [{playerId:"b", count:1}]);
     state.players[1].cardCount = 10;

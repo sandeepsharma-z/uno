@@ -39,6 +39,8 @@ function Table() {
       return next;
     });
   }, []);
+  const alternateWait = useRef(false);
+  const seatRow = useRef<HTMLElement>(null);
   const previousTurn = useRef<string | null>(null);
   const gameOpenPlayed = useRef(false);
   const exitDialog = useRef<HTMLDialogElement>(null);
@@ -129,9 +131,19 @@ function Table() {
       gameVibrate([45, 35, 80]);
     }
     previousTurn.current = state.currentPlayerId;
+    const activeSeat = seatRow.current?.querySelector<HTMLElement>(".seat-side .opponent.active");
+    const side = activeSeat?.parentElement;
+    if (activeSeat && side) {
+      const offset = activeSeat.getBoundingClientRect().left - side.getBoundingClientRect().left;
+      if (offset < 0 || offset + activeSeat.offsetWidth > side.clientWidth) {
+        side.scrollBy({ left: offset + (activeSeat.offsetWidth - side.clientWidth) / 2 });
+      }
+    }
     const timer = window.setTimeout(() => {
-      if (!document.hidden) playGameSound("wait");
-    }, 10000);
+      if (document.hidden || !gameSoundEnabled()) return;
+      playGameSound(alternateWait.current ? "wait-alt" : "wait");
+      alternateWait.current = !alternateWait.current;
+    }, 15000);
     return () => window.clearTimeout(timer);
   }, [state?.currentPlayerId, state?.winnerId, state?.version, isMyTurn]);
 
@@ -143,6 +155,7 @@ function Table() {
     const justFinished = previousPlace.current === 0 && place > 0 && me.cardCount === 0;
     previousPlace.current = place;
     if (!justFinished) return;
+    if (!state?.winnerId) playGameSound("win");
     celebrateWinner();
     setCelebration(place);
     const timer = window.setTimeout(() => setCelebration(0), 2800);
@@ -205,6 +218,28 @@ function Table() {
   const opponents = state.players.filter((player) => player.id !== me.id);
   const turnPlayer = state.players.find((player) => player.id === state.currentPlayerId);
 
+  const split = Math.ceil(opponents.length / 2);
+  const left = opponents.slice(split).reverse();
+  const right = opponents.slice(0, split);
+  const renderSeat = (player: typeof opponents[number]) => {
+    const self = player.id === me.id;
+    const active = !state.winnerId && player.id === state.currentPlayerId;
+    const rank = order.indexOf(player.id) + 1;
+    const status = rank ? (self ? "You" : "Winner") : self ? (active ? "Your turn" : "You")
+      : !player.connected ? "Reconnecting" : active ? "Playing" : "Online";
+    return (
+      <article key={player.id} data-player-id={player.id} data-self={self}
+        className={active ? "opponent active" : "opponent"} data-place={rank || undefined} aria-current={active || undefined}>
+        <div className="opponent-avatar" aria-hidden="true"><strong>{Array.from(player.displayName)[0]?.toUpperCase()}</strong></div>
+        <div className="opponent-meta">
+          <strong>{player.displayName}</strong>
+          <small>{rank ? <i className="ph ph-trophy" aria-hidden="true" /> : <span className="opponent-online-dot" />}{status}</small>
+        </div>
+        <div className="opponent-count">{rank ? <><span>#{rank}</span><small>PLACE</small></> : <><span>{player.cardCount}</span><small>CARDS</small></>}</div>
+      </article>
+    );
+  };
+
   return <main className="unomgb-x-game-shell">
     <div className="unobsh-m-gboard-bg" /><div className="unobsh-m-gboard-bg-overlay" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-one" /><div className="unobsh-m-gboard-glow unobsh-m-gboard-glow-two" />
     {celebration > 0 && createPortal(<div className="place-toast" role="status" data-place={celebration}>
@@ -215,26 +250,10 @@ function Table() {
       <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => exitDialog.current?.showModal()}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" aria-label="Game sound" aria-pressed={soundOn} title={soundOn ? "Mute" : "Unmute"} onClick={() => void toggleSound()}>
           <i className={soundOn ? "ph ph-speaker-high" : "ph ph-speaker-slash"} aria-hidden="true" />
         </button><button className="unomgb-x-uno-head-button" type="button" disabled={!canCallUno} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
-      <section className="unomgb-x-opponents" aria-label="Players">
-        {[me, ...opponents].map(player => {
-          const self = player.id === me.id;
-          const active = !state.winnerId && player.id === state.currentPlayerId;
-          const rank = order.indexOf(player.id) + 1;
-          const status = rank ? (self ? "You" : "Winner") : self ? (active ? "Your turn" : "You")
-            : !player.connected ? "Reconnecting" : active ? "Playing" : "Online";
-          return (
-            <article key={player.id} data-player-id={player.id} data-self={self}
-              className={active ? "opponent active" : "opponent"} data-place={rank || undefined} aria-current={active || undefined}>
-              <div className="opponent-avatar" aria-hidden="true"><strong>{Array.from(player.displayName)[0]?.toUpperCase()}</strong></div>
-              <div className="opponent-meta">
-                <strong>{player.displayName}</strong>
-                <small>{rank ? <i className="ph ph-trophy" aria-hidden="true" /> : <span className="opponent-online-dot" />}{status}</small>
-              </div>
-              <div className="opponent-count">{rank ? <><span>#{rank}</span><small>PLACE</small></> : <><span>{player.cardCount}</span><small>CARDS</small></>}</div>
-            </article>
-          );
-        })}
-      </section>
+      <section ref={seatRow} className="unomgb-x-opponents" aria-label="Players">
+        <div className="seat-side seat-left">{left.map(renderSeat)}</div>
+        {renderSeat(me)}
+        <div className="seat-side seat-right">{right.map(renderSeat)}</div>      </section>
       <section className="unomgb-x-board"><div className="unomgb-x-pile-wrap"><button className="unomgb-x-draw-pile" type="button" disabled={!isMyTurn || busy || state.phase !== "AWAITING_PLAY" || Boolean(state.drawnCardId)} onClick={() => void act("draw-card")} aria-label="Draw card" /><span className="unomgb-x-pile-label">DRAW CARDS · {state.drawPileCount}</span></div><div className={`unomgb-x-center-stack ${ringColor ? "turn-" + ringColor.toLowerCase() : ""} ${state.direction === 1 ? "direction-clockwise" : "direction-counter"}`}><div className="unomgb-x-turn-direction-orbit" aria-hidden="true"><span /><span /><span /><span /></div><div className={`card ${cardColor(state.topCard)} display-card`}><CardContents card={state.topCard} selectedColor={state.activeColor} /></div>{!state.topCard.color && state.activeColor && <span className={"chosen-color " + state.activeColor.toLowerCase()}>{state.activeColor}</span>}<div className="unomgb-x-state-pills hidden"><span className={`pill ${state.activeColor?.toLowerCase()}`}>Active: {state.activeColor ?? "Choose"}</span><span>{isMyTurn ? "Your turn" : `${turnPlayer?.displayName}'s turn`}</span></div></div><aside className="unomgb-x-log-panel"><h2>Logs</h2><ul>{logs.map((log, index) => <li key={`${log}-${index}`}>{log}</li>)}</ul></aside></section>
 
       <section className={`unomgb-x-hand-zone ${isMyTurn ? "active-turn" : ""}`}><div className="unomgb-x-panel-heading"><h2>You <span>{me.displayName}</span></h2><div className="unomgb-x-hand-heading-actions"><span>{me.cardCount} cards</span>{state.drawnCardId && <button className="unomgb-x-icon-button unomgb-x-pass-button" onClick={() => void act("end-turn")}>Pass</button>}<button className="unomgb-x-icon-button unomgb-x-hand-view-toggle" type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? "Fit" : "Grid"}</button></div></div>
@@ -308,7 +327,7 @@ function Table() {
       </div>
     </section>}
     {state.phase === "AWAITING_OPENING_COLOR" && isMyTurn && <ColorModal title="Choose a color" choose={(color) => void act("choose-opening-color", { color })} />}
-    {wildCard && isPlayable(wildCard) && <ColorModal cancel={() => setWildCard(null)} title={wildCard.wildVariant === "SHUFFLE" ? "Shuffle hands - choose a color" : "Choose a color"} choose={(color) => { const selected = wildCard; setWildCard(null); void act("play-card", { cardId: selected.id, chosenColor: color }); }} />}
+    {wildCard && isPlayable(wildCard) && <ColorModal cancel={() => setWildCard(null)} title="Choose a color" choose={(color) => { const selected = wildCard; setWildCard(null); void act("play-card", { cardId: selected.id, chosenColor: color }); }} />}
     {swapCard && <div className="unomgb-x-modal-backdrop"><div className="modal"><h2>Swap hands with</h2><div className="winner-actions">{opponents.filter(p => !order.includes(p.id)).map((player) => <button className="primary-button" key={player.id} onClick={() => { const selected = swapCard; setSwapCard(null); void act("play-card", { cardId: selected.id, targetPlayerId: player.id }); }}>{player.displayName}</button>)}</div></div></div>}
   </main>;
 
@@ -397,8 +416,7 @@ function CardContents({ card, selectedColor }: { card: Card; selectedColor?: Car
   const label = [color?.toLowerCase(), cardLabel(card)].filter(Boolean).join(" ");
   return <>
     <img className="card-art" src={cardArt(card, selectedColor)} alt={label} draggable={false} />
-    {card.wildVariant === "SHUFFLE" && <span className="shuffle-badge" aria-hidden="true">Shuffle</span>}
   </>;
 }
-function cardLabel(card: Card) { if (card.wildVariant === "SHUFFLE") return "Wild Shuffle Hands"; if (card.kind === "NUMBER") return String(card.value); if (card.kind === "DRAW_TWO") return "+2"; if (card.kind === "WILD_DRAW_FOUR") return "+4"; if (card.kind === "REVERSE") return "Reverse"; if (card.kind === "SKIP") return "Skip"; return "Wild"; }
+function cardLabel(card: Card) { if (card.kind === "NUMBER") return String(card.value); if (card.kind === "DRAW_TWO") return "+2"; if (card.kind === "WILD_DRAW_FOUR") return "+4"; if (card.kind === "REVERSE") return "Reverse"; if (card.kind === "SKIP") return "Skip"; return "Wild"; }
 function cardColor(card: Card) { return (card.color ?? "wild").toLowerCase(); }
