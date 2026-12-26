@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { AppConfig } from "../config.js";
-import { createGuestSession, sessionGuard, setSessionCookie } from "../session.js";
+import { createGuestSession, sessionCookieName, sessionGuard, setSessionCookie } from "../session.js";
 import { db } from "../db.js";
 
 export async function sessionRoutes(app: FastifyInstance, config: AppConfig): Promise<void> {
@@ -32,7 +32,7 @@ export async function sessionRoutes(app: FastifyInstance, config: AppConfig): Pr
         where: { id: request.sessionContext!.session.id },
         data: { revokedAt: new Date() },
       });
-      reply.clearCookie(config.SESSION_COOKIE_NAME, { path: "/" });
+      reply.clearCookie(sessionCookieName(request, config), { path: "/" });
       return reply.code(204).send();
     },
   );

@@ -32,19 +32,30 @@ export async function createGuestSession(config: AppConfig): Promise<{ session: 
   return { session, token };
 }
 
+// The tab selector is not a credential. The session token stays HttpOnly.
+export function sessionCookieName(request: FastifyRequest, config: AppConfig): string {
+  const slot = request.headers["x-uno-seat"];
+  if (slot === undefined) return config.SESSION_COOKIE_NAME;
+  if (typeof slot !== "string" || !/^[a-f0-9]{32}$/.test(slot)) {
+    throw new ApiProblem(400, "VALIDATION_ERROR", "Invalid player slot.");
+  }
+  return config.SESSION_COOKIE_NAME + "_" + slot;
+}
+
 export function setSessionCookie(reply: FastifyReply, config: AppConfig, token: string): void {
-  reply.setCookie(config.SESSION_COOKIE_NAME, token, {
+  const name = sessionCookieName(reply.request, config);
+  reply.setCookie(name, token, {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
     secure: config.NODE_ENV === "production",
-    maxAge: 30 * 24 * 60 * 60,
+    ...(name === config.SESSION_COOKIE_NAME ? { maxAge: 30 * 24 * 60 * 60 } : {}),
   });
 }
 
 export function sessionGuard(config: AppConfig) {
   return async function guard(request: FastifyRequest): Promise<void> {
-    const token = request.cookies[config.SESSION_COOKIE_NAME];
+    const token = request.cookies[sessionCookieName(request, config)];
     if (!token) throw new ApiProblem(401, "SESSION_EXPIRED", "Create a player session first.", true);
 
     const session = await db.session.findUnique({

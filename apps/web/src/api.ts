@@ -2,14 +2,22 @@ import type { GameSnapshot, RoomEvent, RoomSnapshot } from "./types";
 
 interface ApiFailure { error?: { message?: string; code?: string } }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+const seatKey = "uno-seat";
+function seatHeaders(slot = sessionStorage.getItem(seatKey)): Record<string, string> {
+  return slot ? { "x-uno-seat": slot } : {};
+}
+
+class SeatConflict extends Error {}
+
+async function request<T>(path: string, init: RequestInit = {}, slot?: string): Promise<T> {
   const response = await fetch(path, {
     ...init,
     credentials: "include",
-    headers: { "content-type": "application/json", ...init.headers },
+    headers: { "content-type": "application/json", ...seatHeaders(slot), ...init.headers },
   });
   const body = await response.json().catch(() => null) as (T & ApiFailure) | null;
   if (!response.ok || !body) {
+    if (body?.error?.code === "SESSION_SEATED") throw new SeatConflict(body.error.message);
     const message = body?.error?.message;
     if (typeof message === "string" && message.length <= 240 && !/^\s*[[{]/.test(message)) throw new Error(message);
     throw new Error(response.status === 400 ? "Check the details and try again." : "Couldn’t complete the request. Please try again.");
@@ -18,8 +26,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function ensureSession(): Promise<void> {
-  const response = await fetch("/api/v1/session", { credentials: "include" });
+  if (navigator.locks) return navigator.locks.request("uno-session", checkSession);
+  return checkSession();
+}
+
+async function checkSession(): Promise<void> {
+  const response = await fetch("/api/v1/session", { credentials: "include", headers: seatHeaders(), cache: "no-store" });
   if (response.ok) return;
+  if (response.status !== 401) throw new Error("Could not check your session. Please retry.");
   await request("/api/v1/session/guest", { method: "POST", body: "{}" });
 }
 
@@ -32,11 +46,20 @@ export async function createRoom(input: Record<string, unknown>): Promise<RoomSn
 }
 
 export async function joinRoom(playerName: string, roomCode: string): Promise<RoomSnapshot> {
-  const body = await request<{ room: RoomSnapshot }>("/api/v1/rooms/join", {
+  const join = (slot?: string) => request<{ room: RoomSnapshot }>("/api/v1/rooms/join", {
     method: "POST",
     body: JSON.stringify({ playerName, roomCode }),
-  });
-  return body.room;
+  }, slot);
+  try {
+    return (await join()).room;
+  } catch (error) {
+    if (!(error instanceof SeatConflict)) throw error;
+    const slot = crypto.randomUUID().replaceAll("-", "");
+    await request("/api/v1/session/guest", { method: "POST", body: "{}" }, slot);
+    const { room } = await join(slot);
+    sessionStorage.setItem(seatKey, slot);
+    return room;
+  }
 }
 
 export async function getRoom(code: string): Promise<RoomSnapshot> {
@@ -106,6 +129,7 @@ export async function waitForEvents(
   signal?: AbortSignal,
 ): Promise<{ cursor: string; events: RoomEvent[]; snapshot?: GameSnapshot }> {
   const response = await fetch(`/api/v1/rooms/${roomId}/events?after=${after}&timeout=20`, {
+    headers: seatHeaders(),
     credentials: "include",
     signal,
   });

@@ -39,6 +39,7 @@ export function LobbyPage() {
       while (!controller.signal.aborted) {
         try {
           const batch = await waitForEvents(room.id, cursor, controller.signal);
+          if (controller.signal.aborted) return;
           cursor = batch.cursor;
           if (batch.events.length > 0) {
             const membership = [...batch.events].reverse().find(event =>
@@ -50,15 +51,22 @@ export function LobbyPage() {
             setRoom((current) => current ? applyLobbyEvents(current, batch.events) : current);
             const started = batch.events.find((event) => event.type === "MATCH_STARTED" && typeof event.payload.matchId === "string");
             if (started) { navigate(`/game/${String(started.payload.matchId)}`, { replace: true }); return; }
-            if (batch.events.some((event) => event.type === "ROOM_SETTINGS_UPDATED")) await refresh();
+            if (batch.events.some(event => ["ROOM_SETTINGS_UPDATED", "PLAYER_JOINED", "PLAYER_LEFT", "PLAYER_REMOVED"].includes(event.type))) await refresh();
           }
         } catch {
           if (!controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, 350));
         }
       }
     };
+    const sync = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", sync);
     void listen();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", sync);
+    };
   }, [room?.id, refresh, navigate]);
 
   if (!room) return <TableLoader label="Opening the lobby" error={error} />;
@@ -138,8 +146,8 @@ export function LobbyPage() {
           {manualCopy && <label className="invite-fallback">Select and copy {manualCopy === room.code ? "the code" : "the invite link"}
             <input readOnly value={manualCopy} autoFocus onFocus={event => event.target.select()} onClick={event => event.currentTarget.select()} />
           </label>}
-          <div className="lobby-nxt2-players-list">{room.players.map((player) => <div className="lobby-nxt2-player-row" key={player.id}><div className="lobby-nxt2-player-avatar">{player.displayName.slice(0,1).toUpperCase()}</div><div className="lobby-nxt2-player-info"><div className="lobby-nxt2-player-name-row"><strong className="lobby-nxt2-player-name">{player.displayName}{player.id === me.id ? " (You)" : ""}</strong>{player.isHost && <span className="lobby-nxt2-host-badge"><i className="ph ph-user-circle-plus" />Host</span>}</div></div><div className="lobby-nxt2-player-actions"><div className="lobby-nxt2-player-online"><i />{player.status === "READY" ? "Ready" : "Online"}</div>{me.isHost && !player.isHost && <button type="button" className="lobby-nxt2-remove-btn" onClick={() => void remove(player.id)}><i className="ph ph-x" /><span>Remove</span></button>}</div></div>)}{emptySeats.map((_, index) => <div className="lobby-nxt2-player-row lobby-nxt2-empty-player" key={index}><div className="lobby-nxt2-player-avatar empty"><i className="ph ph-user-plus" /></div><div className="lobby-nxt2-player-info"><strong>Waiting for player...</strong><span>Open slot</span></div></div>)}</div>
-          {error && <div className="api-error" role="alert">{error}</div>}<div className="lobby-nxt2-start-wrap">{me.isHost ? <button className="lobby-nxt2-start-btn" disabled={!everyoneReady || busy} onClick={() => void submitLobbyAction("start")}><span>{busy ? "Starting…" : everyoneReady ? "Start Game" : "Waiting for players"}</span><i className="ph ph-arrow-right" /></button> : <button className={`lobby-nxt2-start-btn ${me.status === "READY" ? "is-ready" : ""}`} disabled={busy} onClick={() => void submitLobbyAction("ready")}><span>{busy ? "Updating…" : me.status === "READY" ? "Ready — tap to cancel" : "I'm Ready"}</span><i className="ph ph-check-circle" /></button>}<p>{room.players.length < 2 ? "At least 2 players are required to start." : me.isHost ? (waiting.length ? "Waiting for " + waiting.join(", ") + " to tap I’m Ready." : "Everyone is ready.") : "The host will start once everyone is ready."}</p></div>
+          <div className="lobby-nxt2-players-list">{room.players.map((player) => <div className="lobby-nxt2-player-row" key={player.id}><div className="lobby-nxt2-player-avatar">{player.displayName.slice(0,1).toUpperCase()}</div><div className="lobby-nxt2-player-info"><div className="lobby-nxt2-player-name-row"><strong className="lobby-nxt2-player-name">{player.displayName}{player.id === me.id ? " (You)" : ""}</strong>{player.isHost && <span className="lobby-nxt2-host-badge"><i className="ph ph-user-circle-plus" />Host</span>}</div></div><div className="lobby-nxt2-player-actions"><div className="lobby-nxt2-player-online"><i />{player.status === "READY" ? "Ready" : player.status === "DISCONNECTED" ? "Offline" : "Online"}</div>{me.isHost && !player.isHost && <button type="button" className="lobby-nxt2-remove-btn" onClick={() => void remove(player.id)}><i className="ph ph-x" /><span>Remove</span></button>}</div></div>)}{emptySeats.map((_, index) => <div className="lobby-nxt2-player-row lobby-nxt2-empty-player" key={index}><div className="lobby-nxt2-player-avatar empty"><i className="ph ph-user-plus" /></div><div className="lobby-nxt2-player-info"><strong>Waiting for player...</strong><span>Open slot</span></div></div>)}</div>
+          {error && <div className="api-error" role="alert">{error}</div>}<div className="lobby-nxt2-start-wrap">{me.isHost ? <button className="lobby-nxt2-start-btn" disabled={!everyoneReady || busy} onClick={() => void submitLobbyAction("start")}><span>{busy ? "Starting…" : everyoneReady ? "Start Game" : room.players.length < 2 ? "Waiting for players" : "Ready " + (room.players.length - waiting.length) + "/" + room.players.length}</span><i className="ph ph-arrow-right" /></button> : <button className={`lobby-nxt2-start-btn ${me.status === "READY" ? "is-ready" : ""}`} disabled={busy} onClick={() => void submitLobbyAction("ready")}><span>{busy ? "Updating…" : me.status === "READY" ? "Ready — tap to cancel" : "I'm Ready"}</span><i className="ph ph-check-circle" /></button>}<p>{room.players.length < 2 ? "At least 2 players are required to start." : me.isHost ? (waiting.length ? "Waiting for " + waiting.join(", ") + " to tap I’m Ready." : "Everyone is ready.") : "The host will start once everyone is ready."}</p></div>
         </section>
       </section>
     </div><audio ref={audioRef} src="/images/hero-song.mp3" loop preload="metadata" />

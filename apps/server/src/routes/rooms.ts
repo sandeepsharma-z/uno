@@ -102,6 +102,9 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
       const existingMembership = room.players.find((player) => player.sessionId === sessionId);
       const players = room.players.filter((player) => activeStatuses.includes(player.status));
       if (existingMembership && activeStatuses.includes(existingMembership.status)) {
+        if (existingMembership.normalizedName !== normalizeDisplayName(input.playerName)) {
+          throw new ApiProblem(409, "SESSION_SEATED", "This session already has a player in the room.");
+        }
         return { room, players, playerId: existingMembership.id };
       }
       if (players.length >= room.maxPlayers) throw new ApiProblem(409, "ROOM_FULL", "This room is full.");
