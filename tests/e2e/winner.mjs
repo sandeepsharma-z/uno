@@ -74,8 +74,13 @@ try {
     await page.reload();
     await page.locator('.opponent[data-place="1"]').waitFor();
     assert.equal(await page.locator(".place-toast, .game-confetti").count(), 0);
-    const own = await page.locator(".opponent[data-self=true]").boundingBox();
-    assert.ok(Math.abs(own.x + own.width/2 - width/2) < 2);
+    const seats = page.locator(".unomgb-x-opponents");
+    assert.deepEqual(await seats.locator(":scope > .opponent").evaluateAll(nodes => nodes.map(n => n.dataset.playerId)), ["a","b","c","d"]);
+    if (width < 768) {
+      await seats.evaluate(el => el.scrollLeft = el.scrollWidth);
+      await page.waitForFunction(() => document.querySelector(".unomgb-x-opponents").scrollLeft > 0);
+      assert.ok((await seats.locator("[data-self=true]").boundingBox()).x < 0);
+    }
     await page.screenshot({path: "test-output/seats-" + width + ".png"});
     await page.locator(".hand-card:enabled").click();
     await page.locator('.place-toast[data-place="2"]').waitFor({timeout: 1500});

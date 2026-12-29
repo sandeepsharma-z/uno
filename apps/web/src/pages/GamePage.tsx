@@ -131,7 +131,7 @@ function Table() {
       gameVibrate([45, 35, 80]);
     }
     previousTurn.current = state.currentPlayerId;
-    const activeSeat = seatRow.current?.querySelector<HTMLElement>(".seat-side .opponent.active");
+    const activeSeat = seatRow.current?.querySelector<HTMLElement>(".opponent.active");
     const side = activeSeat?.parentElement;
     if (activeSeat && side) {
       const offset = activeSeat.getBoundingClientRect().left - side.getBoundingClientRect().left;
@@ -218,9 +218,6 @@ function Table() {
   const opponents = state.players.filter((player) => player.id !== me.id);
   const turnPlayer = state.players.find((player) => player.id === state.currentPlayerId);
 
-  const split = Math.ceil(opponents.length / 2);
-  const left = opponents.slice(split).reverse();
-  const right = opponents.slice(0, split);
   const renderSeat = (player: typeof opponents[number]) => {
     const self = player.id === me.id;
     const active = !state.winnerId && player.id === state.currentPlayerId;
@@ -251,9 +248,8 @@ function Table() {
           <i className={soundOn ? "ph ph-speaker-high" : "ph ph-speaker-slash"} aria-hidden="true" />
         </button><button className="unomgb-x-uno-head-button" type="button" disabled={!canCallUno} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
       <section ref={seatRow} className="unomgb-x-opponents" aria-label="Players">
-        <div className="seat-side seat-left">{left.map(renderSeat)}</div>
-        {renderSeat(me)}
-        <div className="seat-side seat-right">{right.map(renderSeat)}</div>      </section>
+        {state.players.map(renderSeat)}
+      </section>
       <section className="unomgb-x-board"><div className="unomgb-x-pile-wrap"><button className="unomgb-x-draw-pile" type="button" disabled={!isMyTurn || busy || state.phase !== "AWAITING_PLAY" || Boolean(state.drawnCardId)} onClick={() => void act("draw-card")} aria-label="Draw card" /><span className="unomgb-x-pile-label">DRAW CARDS · {state.drawPileCount}</span></div><div className={`unomgb-x-center-stack ${ringColor ? "turn-" + ringColor.toLowerCase() : ""} ${state.direction === 1 ? "direction-clockwise" : "direction-counter"}`}><div className="unomgb-x-turn-direction-orbit" aria-hidden="true"><span /><span /><span /><span /></div><div className={`card ${cardColor(state.topCard)} display-card`}><CardContents card={state.topCard} selectedColor={state.activeColor} /></div>{!state.topCard.color && state.activeColor && <span className={"chosen-color " + state.activeColor.toLowerCase()}>{state.activeColor}</span>}<div className="unomgb-x-state-pills hidden"><span className={`pill ${state.activeColor?.toLowerCase()}`}>Active: {state.activeColor ?? "Choose"}</span><span>{isMyTurn ? "Your turn" : `${turnPlayer?.displayName}'s turn`}</span></div></div><aside className="unomgb-x-log-panel"><h2>Logs</h2><ul>{logs.map((log, index) => <li key={`${log}-${index}`}>{log}</li>)}</ul></aside></section>
 
       <section className={`unomgb-x-hand-zone ${isMyTurn ? "active-turn" : ""}`}><div className="unomgb-x-panel-heading"><h2>You <span>{me.displayName}</span></h2><div className="unomgb-x-hand-heading-actions"><span>{me.cardCount} cards</span>{state.drawnCardId && <button className="unomgb-x-icon-button unomgb-x-pass-button" onClick={() => void act("end-turn")}>Pass</button>}<button className="unomgb-x-icon-button unomgb-x-hand-view-toggle" type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? "Fit" : "Grid"}</button></div></div>
