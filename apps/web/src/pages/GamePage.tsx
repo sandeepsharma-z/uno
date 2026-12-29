@@ -46,6 +46,7 @@ function Table() {
   const exitDialog = useRef<HTMLDialogElement>(null);
   const [celebration, setCelebration] = useState(0);
   const previousPlace = useRef<number | undefined>(undefined);
+  const previousFinishCount = useRef<number | undefined>(undefined);
 
   const refresh = useCallback(async () => { try { acceptSnapshot(await getMatch(matchId)); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : "Game could not be loaded."); } }, [matchId, acceptSnapshot]);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -155,7 +156,6 @@ function Table() {
     const justFinished = previousPlace.current === 0 && place > 0 && me.cardCount === 0;
     previousPlace.current = place;
     if (!justFinished) return;
-    if (!state?.winnerId) playGameSound("win");
     celebrateWinner();
     setCelebration(place);
     const timer = window.setTimeout(() => setCelebration(0), 2800);
@@ -163,8 +163,13 @@ function Table() {
   }, [place, me?.id, me?.cardCount]);
 
   useEffect(() => {
-    if (state?.winnerId) playGameSound("win");
-  }, [state?.winnerId]);
+    if (!state) return;
+    // Everyone hears each finish. The auto-ranked last seat is not another win.
+    const count = state.players.filter(p => order.includes(p.id) && p.cardCount === 0).length;
+    const previous = previousFinishCount.current;
+    previousFinishCount.current = count;
+    if (previous !== undefined && count > previous) playGameSound("win");
+  }, [state]);
 
   async function act(type: string, payload: Record<string, unknown> = {}) {
     if (!game) return; setBusy(true); setError("");

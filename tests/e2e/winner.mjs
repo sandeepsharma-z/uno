@@ -70,8 +70,16 @@ try {
       activeColor: "RED", discardPile: [pick("NUMBER", "RED")] });
     const reds = deck.filter(c => c.kind === "NUMBER" && c.color === "RED");
     round.players.forEach((p, i) => p.hand = [reds[i + 1]]);
-    round = playCard(round, {playerId:"d", cardId:reds[4].id});
+    stream = undefined;
     await page.reload();
+    await page.locator(".opponent.active").waitFor();
+    await page.locator(".unomgb-x-hand-view-toggle").click();
+    for (let i = 0; !stream && i < 100; i++) await page.waitForTimeout(25);
+    const heardWins = count => page.waitForFunction(n =>
+      window.played.filter(file => file === "gameover.mp3").length === n, count, {timeout:6000});
+    round = playCard(round, {playerId:"d", cardId:reds[4].id});
+    await stream.fulfill({json:{events:[{type:"PLAY_CARD",payload:{playerId:"d",topCard:reds[4]}}],cursor:"1"}});
+    await heardWins(1);
     await page.locator('.opponent[data-place="1"]').waitFor();
     assert.equal(await page.locator(".place-toast, .game-confetti").count(), 0);
     const seats = page.locator(".unomgb-x-opponents");
@@ -84,7 +92,7 @@ try {
     await page.screenshot({path: "test-output/seats-" + width + ".png"});
     await page.locator(".hand-card:enabled").click();
     await page.locator('.place-toast[data-place="2"]').waitFor({timeout: 1500});
-    await page.waitForFunction(() => window.played.includes("gameover.mp3"), null, {timeout:4000});
+    await heardWins(2);
     await page.waitForTimeout(600);
     await page.screenshot({path: "test-output/second-" + width + ".png"});
     await page.getByText(/You finished #2/).waitFor({timeout:4000});
@@ -93,6 +101,7 @@ try {
     await page.locator(".place-toast").waitFor({state:"hidden"});
     await stream.fulfill({json: {events:[{type:"ROUND_FINISHED",payload:{playerId:"b"}}],cursor:"2"}});
     await modal.waitFor({timeout:4000});
+    await heardWins(3);
     assert.equal(await page.locator(".place-toast, .game-confetti, [role=dialog]").count(), 0);
     assert.deepEqual(round.finishOrder, ["d","a","b"]);
     assert.deepEqual(await modal.locator(".rank-player").allTextContents(), ["Asha","Test","Ayush Mehta","Ravi"]);

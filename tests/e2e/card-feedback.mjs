@@ -117,6 +117,8 @@ try {
     await send("CALL_UNO");
     await page.waitForFunction(() => window.played.filter(f => f === "unohit-maleuno.mp3").length === 2);
     state.winnerId = "a";
+    state.players[0].cardCount = 0;
+    state.players[0].hand = [];
     state.finishOrder = ["a", "b"];
     await send("ROUND_FINISHED");
     await heard("gameover.mp3");
