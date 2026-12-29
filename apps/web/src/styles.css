@@ -497,3 +497,34 @@ body:has(.unomgb-x-modal-backdrop) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .game-card-impact,.game-call-impact { display: none; }
 }
+
+/* Only prompt players who can act. */
+.lobby-nxt2-start-btn:enabled:not(.is-ready) {
+  position: relative;
+  overflow: hidden;
+  outline: 2px solid #ffe37a;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lobby-nxt2-start-btn:enabled:not(.is-ready) {
+    animation: ready-beacon 2.4s ease-out infinite;
+  }
+  .lobby-nxt2-start-btn:enabled:not(.is-ready)::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 24%;
+    background: linear-gradient(90deg,transparent,#ffffff59,transparent);
+    pointer-events: none;
+    animation: ready-sweep 2.4s ease-in-out infinite;
+  }
+}
+@keyframes ready-beacon {
+  0%,100% { outline-color: #73efff; outline-offset: 1px; }
+  38% { outline-color: #ffdf68; outline-offset: 5px; }
+  75% { outline-color: transparent; outline-offset: 8px; }
+}
+@keyframes ready-sweep {
+  0% { transform: translateX(-130%) skewX(-23deg); }
+  65%,100% { transform: translateX(550%) skewX(-23deg); }
+}

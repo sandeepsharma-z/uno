@@ -1,6 +1,6 @@
 import { Prisma, PlayerStatus, RoomStatus } from "../generated/prisma/client.js";
 import { createRoomSchema, joinRoomSchema, roomCodeSchema } from "@unobash/contracts";
-import { createRound } from "@unobash/game-engine";
+import { createRound, drawCard, acceptWildDrawFour, challengeWildDrawFour, type RoundState } from "@unobash/game-engine";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppConfig } from "../config.js";
@@ -382,10 +382,34 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
     async (request) => {
       const sessionId = request.sessionContext!.session.id;
       return db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${request.params.roomId} FOR UPDATE`;
         const room = await tx.room.findUnique({ where: { id: request.params.roomId } });
         if (!room) throw new ApiProblem(404, "ROOM_NOT_FOUND", "Room was not found.");
         const actor = await tx.roomPlayer.findUnique({ where: { roomId_sessionId: { roomId: room.id, sessionId } } });
         if (!actor || !activeStatuses.includes(actor.status)) return { left: true, hostPlayerId: room.hostRoomPlayerId };
+        let move;
+        if (room.status === "PLAYING") {
+          const match = await tx.match.findFirst({ where: { roomId: room.id, status: "ACTIVE" } });
+          if (match) {
+            const round = await tx.round.findFirstOrThrow({ where: { matchId: match.id, status: "ACTIVE" } });
+            const before = round.snapshotJson as unknown as RoundState;
+            const passed = before.players[before.currentPlayerIndex]?.id === actor.id;
+            const state = withdrawPlayer(before, actor.id);
+            const stateVersion = BigInt(state.version);
+            const end = state.winnerId ? {
+              status: "FINISHED" as const, winnerRoomPlayerId: state.winnerId, finishedAt: new Date()
+            } : {};
+            await tx.round.update({ where: { id: round.id }, data: {
+              stateVersion, phase: state.phase, currentRoomPlayerId: state.players[state.currentPlayerIndex]!.id,
+              ...(passed ? { turnStartedAt: new Date(), turnDeadlineAt: room.turnTimeoutSeconds && !state.winnerId
+                ? new Date(Date.now() + room.turnTimeoutSeconds * 1000) : null } : {}),
+              snapshotJson: state as unknown as Prisma.InputJsonValue, ...end
+            } });
+            await tx.match.update({ where: { id: match.id }, data: { stateVersion, ...end } });
+            if (state.winnerId) await tx.room.update({ where: { id: room.id }, data: { status: "FINISHED", finishedAt: new Date() } });
+            move = { matchId: match.id, roundId: round.id, stateVersion };
+          }
+        }
         await tx.roomPlayer.update({ where: { id: actor.id }, data: { status: "LEFT", leftAt: new Date(), isHost: false } });
         const remaining = await tx.roomPlayer.findMany({
           where: { roomId: room.id, status: { in: activeStatuses }, id: { not: actor.id } },
@@ -404,8 +428,9 @@ export async function roomRoutes(app: FastifyInstance, config: AppConfig): Promi
           data: {
             roomId: room.id,
             stateVersion: BigInt(room.settingsVersion),
+            ...move,
             eventType: "PLAYER_LEFT",
-            publicPayloadJson: { playerId: actor.id, hostPlayerId: nextHost?.id ?? room.hostRoomPlayerId },
+            publicPayloadJson: { playerId: actor.id, hostPlayerId: nextHost?.id ?? (actor.isHost ? null : room.hostRoomPlayerId) },
             actorRoomPlayerId: actor.id,
           },
         });
@@ -494,4 +519,51 @@ function serializeRoom(
       })),
     },
   };
+}
+
+// Keep completed places, but never leave an empty seat in the turn rotation.
+export function withdrawPlayer(state: RoundState, id: string): RoundState {
+  const order = state.finishOrder ??= [];
+  const seat = state.players.findIndex(p => p.id === id);
+  if (seat < 0 || order.includes(id)) {
+    state.version++;
+    return state;
+  }
+  const onTurn = state.currentPlayerIndex === seat;
+  if (onTurn && state.pendingWildFour) state = acceptWildDrawFour(state, id);
+  else if (onTurn && state.pendingDrawAmount) state = drawCard(state, id);
+  else if (state.pendingWildFour?.playedByPlayerId === id && !state.pendingWildFour.wasLegal && state.pendingWildFour.amount === 4) {
+    // Resolve an illegal +4 while the offender still has a seat.
+    state = challengeWildDrawFour(state, state.pendingWildFour.targetPlayerId);
+  } else state.version++;
+  if (onTurn) state.drawnCardId = null;
+  if (state.unoCatchWindow?.targetPlayerId === id) state.unoCatchWindow = null;
+  if (state.pendingDrawWinnerId === id) state.pendingDrawWinnerId = null;
+  if (state.pendingWildFour?.pendingWinnerId === id) state.pendingWildFour.pendingWinnerId = null;
+  const current = state.players[state.currentPlayerIndex]!;
+  const [removed] = state.players.splice(seat, 1);
+  state.drawPile.unshift(...removed!.hand);
+  const count = state.players.length;
+  state.dealerIndex = (state.dealerIndex - Number(seat <= state.dealerIndex) + count) % count;
+  const places = state.finishOrder ??= [];
+  const active = state.players.filter(p => !places.includes(p.id));
+  if (active.length <= 1) {
+    if (active.length && places.length < 3) places.push(active[0]!.id);
+    state.winnerId = places[0]!;
+    state.phase = "FINISHED";
+    state.pendingWildFour = null;
+    state.pendingDrawAmount = 0;
+    state.pendingDrawKind = null;
+    state.pendingDrawWinnerId = null;
+    state.unoCatchWindow = null;
+  }
+  let next = state.players.indexOf(current);
+  if (next < 0) {
+    next = (seat + (state.direction === 1 ? 0 : -1) + count) % count;
+    while (!state.winnerId && places.includes(state.players[next]!.id)) {
+      next = (next + state.direction + count) % count;
+    }
+  }
+  state.currentPlayerIndex = next;
+  return state;
 }

@@ -12,6 +12,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 760 } });
     await page.addInitScript(observeSounds);
     let stream;
+    let exits = 0;
     let round = createRound(["a", "b"]);
     const deck = createClassicDeck();
     const pick = (kind, color = null) => deck.find(c => c.kind === kind && c.color === color);
@@ -21,6 +22,11 @@ try {
     round.players[1].hand = [pick("NUMBER", "BLUE")];
     await page.route("**/api/v1/**", async route => {
       const req = route.request();
+      if (req.url().endsWith("/rooms/r/leave")) {
+        assert.equal(req.method(), "POST");
+        exits++;
+        return route.fulfill({ json: { left: true } });
+      }
       if (req.url().includes("/events?")) { stream = route; return; }
       if (req.url().endsWith("/rooms/ABC123")) return route.fulfill({json: {room: {
         id:"r", code:"ABC123", players:[{id:"a",displayName:"Test",isHost:true},{id:"b",displayName:"Ayush Mehta",isHost:false}], viewerPlayerId:"a", maxPlayers:4, startingHandSize:7
@@ -37,6 +43,29 @@ try {
     await page.getByRole("dialog").waitFor();
     await page.getByRole("button", { name: "No, stay" }).click();
     assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.equal(exits, 0);
+    const ready = await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.className = "lobby-nxt2-start-btn";
+      document.body.append(button);
+      const animation = () => getComputedStyle(button).animationName;
+      const results = [animation()];
+      button.disabled = true;
+      results.push(animation());
+      button.disabled = false;
+      button.classList.add("is-ready");
+      results.push(animation());
+      button.remove();
+      return results;
+    });
+    assert.deepEqual(ready, ["ready-beacon", "none", "none"]);
+    const gameUrl = page.url();
+    await page.route(new URL("/", gameUrl).href, route => route.fulfill({contentType:"text/html",body:"Home"}));
+    await page.getByRole("button", { name: "Leave" }).click();
+    await page.getByRole("button", { name: "Yes, exit" }).click();
+    await page.waitForURL(new URL("/", gameUrl).href);
+    assert.equal(exits, 1);
+    await page.goto(gameUrl);
     await page.getByRole("button", { name: /Reverse/ }).click();
     await page.locator(".direction-counter").waitFor({timeout: 4000});
     assert.equal(await page.locator(".unomgb-x-turn-direction-orbit").evaluate(el => getComputedStyle(el).animationDirection), "reverse");

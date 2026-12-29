@@ -3,7 +3,7 @@ import { cardArt } from "../card-art";
 import { TableLoader } from "../TableLoader";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { gameAction, getMatch, restartMatch, waitForEvents } from "../api";
+import { gameAction, getMatch, leaveRoom, restartMatch, waitForEvents } from "../api";
 import type { Card, CardColor, GameSnapshot } from "../types";
 import {
   CARD_FLIGHT_MS, animateCardImpact, animateCardTransfer, animateGameCall, animatePenaltyTarget,
@@ -43,6 +43,19 @@ function Table() {
   const seatRow = useRef<HTMLElement>(null);
   const previousTurn = useRef<string | null>(null);
   const gameOpenPlayed = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState("");
+  async function exitMatch(roomId: string) {
+    setLeaving(true);
+    setLeaveError("");
+    try {
+      await leaveRoom(roomId);
+      window.location.replace("/");
+    } catch (reason) {
+      setLeaveError(reason instanceof Error ? reason.message : "Could not leave. Please try again.");
+      setLeaving(false);
+    }
+  }
   const exitDialog = useRef<HTMLDialogElement>(null);
   const [celebration, setCelebration] = useState(0);
   const previousPlace = useRef<number | undefined>(undefined);
@@ -249,7 +262,7 @@ function Table() {
       <div><small>YOU FINISHED</small><strong>{["", "1st", "2nd", "3rd"][celebration]} place!</strong></div>
     </div>, document.body)}
     {!state.winnerId && <div className="container-fluid unobsh-m-gboard-page">
-      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => exitDialog.current?.showModal()}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" aria-label="Game sound" aria-pressed={soundOn} title={soundOn ? "Mute" : "Unmute"} onClick={() => void toggleSound()}>
+      <header className="unomgb-x-game-header"><div className="unomgb-x-game-title-block"><button className="unomgb-x-leave-room-button" type="button" onClick={() => { setLeaveError(""); exitDialog.current?.showModal(); }}>Leave</button><p className="unomgb-x-eyebrow">Room {game.match.roomCode} · Round {game.round.number}</p><h1>{game.match.roomName}</h1></div><div className="unomgb-x-turn-summary" data-turn={turnPlayer && !state.winnerId ? (isMyTurn ? "mine" : "other") : undefined} aria-live="polite" aria-atomic="true" title={turnPlayer?.displayName}><span>{isMyTurn ? "Your turn" : "Turn"}</span><strong>{isMyTurn ? me.displayName : turnPlayer?.displayName ?? "Waiting"}</strong></div><div className="unomgb-x-header-actions"><button className="unomgb-x-icon-button unomgb-x-sound-enable-button" type="button" aria-label="Game sound" aria-pressed={soundOn} title={soundOn ? "Mute" : "Unmute"} onClick={() => void toggleSound()}>
           <i className={soundOn ? "ph ph-speaker-high" : "ph ph-speaker-slash"} aria-hidden="true" />
         </button><button className="unomgb-x-uno-head-button" type="button" disabled={!canCallUno} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
       <section ref={seatRow} className="unomgb-x-opponents" aria-label="Players">
@@ -300,9 +313,10 @@ function Table() {
       <i className="ph ph-sign-out" aria-hidden="true" />
       <h2 id="exit-title">Leave the game?</h2>
       <p>Are you sure you want to exit?</p>
+      {leaveError && <p role="alert">{leaveError}</p>}
       <form method="dialog">
-        <button type="submit">No, stay</button>
-        <button type="button" onClick={() => window.location.assign("/")}>Yes, exit</button>
+        <button type="submit" disabled={leaving}>No, stay</button>
+        <button type="button" disabled={leaving} onClick={() => void exitMatch(game.match.roomId)}>{leaving ? "Leaving…" : "Yes, exit"}</button>
       </form>
     </dialog>
     {state.winnerId && <section className="results-page" aria-labelledby="results-title">
