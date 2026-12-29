@@ -233,7 +233,9 @@ function Table() {
   const standings = [...podium, ...state.players.filter(p => !podium.includes(p))
     .sort((a, b) => a.cardCount - b.cardCount)];
   const canCallUno = isMyTurn && hand.length === 2 && me.cardCount === 2 && !me.hasCalledUno && !busy;
-  const opponents = state.players.filter((player) => player.id !== me.id);
+  // Finished players keep their podium place even if they leave the table.
+  const seated = state.players.filter(player => !player.left);
+  const opponents = seated.filter((player) => player.id !== me.id);
   const turnPlayer = state.players.find((player) => player.id === state.currentPlayerId);
 
   const renderSeat = (player: typeof opponents[number]) => {
@@ -266,7 +268,7 @@ function Table() {
           <i className={soundOn ? "ph ph-speaker-high" : "ph ph-speaker-slash"} aria-hidden="true" />
         </button><button className="unomgb-x-uno-head-button" type="button" disabled={!canCallUno} aria-pressed={me.hasCalledUno} onClick={() => void act("call-uno")}>{me.hasCalledUno ? "UNO!" : "UNO"}</button>{!place && state.unoCatchTargetPlayerId && state.unoCatchTargetPlayerId !== me.id && <button className="unomgb-x-danger-button" type="button" disabled={busy} onClick={() => void act("catch-uno")}><i className="ph ph-lightning" aria-hidden="true" /> Catch UNO</button>}</div></header>
       <section ref={seatRow} className="unomgb-x-opponents" aria-label="Players">
-        {state.players.map(renderSeat)}
+        {seated.map(renderSeat)}
       </section>
       <section className="unomgb-x-board"><div className="unomgb-x-pile-wrap"><button className="unomgb-x-draw-pile" type="button" disabled={!isMyTurn || busy || state.phase !== "AWAITING_PLAY" || Boolean(state.drawnCardId)} onClick={() => void act("draw-card")} aria-label="Draw card" /><span className="unomgb-x-pile-label">DRAW CARDS · {state.drawPileCount}</span></div><div className={`unomgb-x-center-stack ${ringColor ? "turn-" + ringColor.toLowerCase() : ""} ${state.direction === 1 ? "direction-clockwise" : "direction-counter"}`}><div className="unomgb-x-turn-direction-orbit" aria-hidden="true"><span /><span /><span /><span /></div><div className={`card ${cardColor(state.topCard)} display-card`}><CardContents card={state.topCard} selectedColor={state.activeColor} /></div>{!state.topCard.color && state.activeColor && <span className={"chosen-color " + state.activeColor.toLowerCase()}>{state.activeColor}</span>}<div className="unomgb-x-state-pills hidden"><span className={`pill ${state.activeColor?.toLowerCase()}`}>Active: {state.activeColor ?? "Choose"}</span><span>{isMyTurn ? "Your turn" : `${turnPlayer?.displayName}'s turn`}</span></div></div><aside className="unomgb-x-log-panel"><h2>Logs</h2><ul>{logs.map((log, index) => <li key={`${log}-${index}`}>{log}</li>)}</ul></aside></section>
 

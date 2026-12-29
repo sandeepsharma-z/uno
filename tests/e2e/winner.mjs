@@ -11,6 +11,7 @@ try {
   await Promise.all([390, 1440].map(async width => {
     const page = await browser.newPage({ viewport: { width, height: 760 } });
     await page.addInitScript(observeSounds);
+    let departed = false;
     let stream;
     let exits = 0;
     let round = createRound(["a", "b"]);
@@ -35,6 +36,7 @@ try {
         round = playCard(round, { ...req.postDataJSON().payload, playerId: "a" });
       }
       const state = projectRoundForPlayer(round, "a");
+      if (departed) state.players.find(p => p.id === "d").left = true;
       state.players.forEach(p => p.displayName = ({a:"Test", b:"Ayush Mehta", c:"Ravi", d:"Asha"})[p.id] ?? p.id);
       await route.fulfill({ json: { match: { id: "test", roomId: "r", hostPlayerId: "a" }, round: { number: 1, state } } });
     });
@@ -119,6 +121,10 @@ try {
       assert.ok((await seats.locator("[data-self=true]").boundingBox()).x < 0);
     }
     await page.screenshot({path: "test-output/seats-" + width + ".png"});
+    departed = true;
+    await stream.fulfill({json:{events:[{type:"PLAYER_LEFT",payload:{playerId:"d"}}],cursor:"leave"}});
+    await seats.locator('[data-player-id="d"]').waitFor({state:"detached",timeout:3000});
+    assert.equal(await seats.locator(".opponent").count(), 3);
     await page.locator(".hand-card:enabled").click();
     await page.locator('.place-toast[data-place="2"]').waitFor({timeout: 1500});
     await heardWins(2);

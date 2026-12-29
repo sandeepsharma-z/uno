@@ -40,6 +40,7 @@ export interface GamePlayer {
   displayName: string;
   cardCount: number;
   hand?: Card[];
+  left?: boolean;
   connected: boolean;
   hasCalledUno: boolean;
 }

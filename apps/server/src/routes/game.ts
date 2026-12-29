@@ -56,7 +56,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         where: { matchId: request.params.matchId }, orderBy: { id: "desc" }, select: { id: true },
       });
       const context = await findMatchContext(request.params.matchId, request.sessionContext!.session.id, config.RECONNECT_GRACE_SECONDS);
-      return { ...stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence), lastEventId: latest?.id.toString() ?? "0" };
+      return { ...stateResponse(context.match, context.round, context.playerId, context.membersById, context.room, context.playerPresence), lastEventId: latest?.id.toString() ?? "0" };
     },
   );
 
@@ -98,15 +98,16 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         const room = { ...row, id: row.roomId, rulesJson: JSON.parse(row.rules) as Prisma.JsonValue };
         const round = { id: row.roundId, roundNumber: row.roundNumber, snapshotJson: JSON.parse(row.snapshot) as Prisma.JsonValue };
         const currentState = parseState(round.snapshotJson);
-        const roster = await tx.roomPlayer.findMany({
-          where: { roomId: match.roomId, status: { in: ["PLAYING", "DISCONNECTED"] } },
+        const members = await tx.roomPlayer.findMany({
+          where: { roomId: match.roomId, status: { in: ["PLAYING", "DISCONNECTED", "LEFT"] } },
           orderBy: { seatIndex: "asc" },
-          select: { id: true, displayName: true, score: true },
+          select: { id: true, displayName: true, status: true, score: true },
         });
-        const playerNames = Object.fromEntries(roster.map((player) => [player.id, player.displayName]));
+        const roster = members.filter(member => member.status !== "LEFT");
+        const membersById = Object.fromEntries(members.map(member => [member.id, member]));
 
         if (previous) {
-          return { ...stateResponse(match, round, actor.id, playerNames, room), duplicate: true };
+          return { ...stateResponse(match, round, actor.id, membersById, room), duplicate: true };
         }
         if (action.expectedVersion !== currentState.version) {
           throw new ApiProblem(
@@ -264,11 +265,11 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         if (!roundStartedEventId && row.priorId !== null) {
           committed = {
             priorId: row.priorId, event,
-            project: viewer => stateResponse(updatedMatch, responseRound, viewer, playerNames, room),
+            project: viewer => stateResponse(updatedMatch, responseRound, viewer, membersById, room),
           };
         }
         return {
-          ...stateResponse(updatedMatch, responseRound, actor.id, playerNames, room),
+          ...stateResponse(updatedMatch, responseRound, actor.id, membersById, room),
           lastEventId: roundStartedEventId ?? event.id.toString(),
           duplicate: false,
         };
@@ -399,7 +400,7 @@ export async function gameRoutes(app: FastifyInstance, config: AppConfig): Promi
         snapshot = move.project(membership.id);
       } else if (latestMatchId) {
         const context = await findMatchContext(latestMatchId, request.sessionContext!.session.id, config.RECONNECT_GRACE_SECONDS);
-        snapshot = stateResponse(context.match, context.round, context.playerId, context.playerNames, context.room, context.playerPresence);
+        snapshot = stateResponse(context.match, context.round, context.playerId, context.membersById, context.room, context.playerPresence);
       }
 
       return {
@@ -455,7 +456,7 @@ async function findMatchContext(matchId: string, sessionId: string, reconnectGra
     db.round.findFirst({ where: { matchId }, orderBy: { roundNumber: "desc" } }),
     db.roomPlayer.findMany({
       where: { roomId: match.roomId },
-      select: { id: true, displayName: true, session: { select: { lastSeenAt: true } } },
+      select: { id: true, displayName: true, status: true, session: { select: { lastSeenAt: true } } },
     }),
     db.room.findUnique({ where: { id: match.roomId } }),
   ]);
@@ -467,7 +468,7 @@ async function findMatchContext(matchId: string, sessionId: string, reconnectGra
     room,
     round,
     playerId: player.id,
-    playerNames: Object.fromEntries(roster.map((item) => [item.id, item.displayName])),
+    membersById: Object.fromEntries(roster.map((item) => [item.id, item])),
     playerPresence: Object.fromEntries(roster.map((item) => [
       item.id,
       item.id === player.id || Date.now() - item.session.lastSeenAt.getTime() <= reconnectGraceSeconds * 1000,
@@ -479,7 +480,7 @@ function stateResponse(
   match: { id: string; roomId: string; status: string; mode: string; stateVersion: bigint },
   round: { id: string; roundNumber: number; snapshotJson: Prisma.JsonValue },
   playerId: string,
-  playerNames: Record<string, string>,
+  membersById: Record<string, { displayName: string; status: string }>,
   room: { code: string; name: string; hostRoomPlayerId: string | null },
   playerPresence: Record<string, boolean> = {},
 ) {
@@ -503,7 +504,8 @@ function stateResponse(
         ...projection,
         players: projection.players.map((player) => ({
           ...player,
-          displayName: playerNames[player.id] ?? "Player",
+          displayName: membersById[player.id]?.displayName ?? "Player",
+          left: membersById[player.id]?.status === "LEFT",
           connected: playerPresence[player.id] ?? player.connected,
         })),
       },
